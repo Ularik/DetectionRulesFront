@@ -26,6 +26,7 @@ import {
   type RuleConditionOperator,
   type SeverityHint,
 } from "@/entities/rule";
+import { useAttackTypes } from "@/entities/attack-type";
 import { routes } from "@/shared/config";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -124,6 +125,8 @@ export function RuleForm({
   const { data: scopes = [] } = useDetectionScopes();
   const { data: categories = [] } = useDetectionCategories();
   const { data: allRules } = useAllRules();
+  const { data: attackTypes, isPending: attackTypesPending } = useAttackTypes();
+  const attackTypeOptions = attackTypes?.items ?? [];
   const createMutation = useCreateRule();
   const updateMutation = useUpdateRule();
   const isSaving = createMutation.isPending || updateMutation.isPending;
@@ -365,18 +368,35 @@ export function RuleForm({
               />
             </Field>
             <Field label="Attack type" required error={errors.attack_type?.message}>
-              <input
-                {...register("attack_type", { required: required("Attack type") })}
-                list="rule-attack-types"
-                placeholder="web_exploit_attempt"
-                aria-invalid={Boolean(errors.attack_type) || undefined}
-                className={controlClass}
+              <Controller
+                control={control}
+                name="attack_type"
+                rules={{ required: required("Attack type") }}
+                render={({ field }) => (
+                  <SelectBox
+                    value={field.value}
+                    invalid={Boolean(errors.attack_type)}
+                    ariaLabel="Attack type"
+                    onChange={field.onChange}
+                  >
+                    <option value="">
+                      {attackTypesPending ? "Загрузка…" : "Выберите тип атаки"}
+                    </option>
+                    {/* Значение старого правила или категории, которого нет в справочнике */}
+                    {field.value && !attackTypeOptions.some((item) => item.value === field.value) && (
+                      <option value={field.value}>
+                        {field.value}
+                        {attackTypesPending ? "" : " (нет в справочнике)"}
+                      </option>
+                    )}
+                    {attackTypeOptions.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </SelectBox>
+                )}
               />
-              <datalist id="rule-attack-types">
-                {[...new Set(categories.map((item) => item.default_attack_type))].map((value) => (
-                  <option key={value} value={value} />
-                ))}
-              </datalist>
             </Field>
             <Field label="Severity" required>
               <Controller

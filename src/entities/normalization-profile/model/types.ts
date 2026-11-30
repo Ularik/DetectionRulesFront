@@ -22,7 +22,8 @@ export interface NormalizationProfileListApiResponse {
   count: number;
 }
 
-// GET /normalization-profiles/fields — каталог внутренних полей SIEM
+// GET /normalization-profiles/fields — каталог внутренних полей SIEM.
+// Та же форма — тело POST /fields и PUT /fields/{field_name} (NormalizationFieldSchema)
 export interface NormalizationFieldType {
   field: string;
   label: string;

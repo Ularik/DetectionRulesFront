@@ -1,5 +1,6 @@
 import { axiosApi } from "@/shared/api";
 import type {
+  NormalizationFieldType,
   NormalizationFieldsApiResponse,
   NormalizationProfileListApiResponse,
   NormalizationProfileType,
@@ -23,6 +24,27 @@ export async function fetchNormalizationProfile(name: string): Promise<Normaliza
 export async function fetchNormalizationFields(): Promise<NormalizationFieldsApiResponse> {
   const res = await axiosApi.get<NormalizationFieldsApiResponse>(`${basePath}/fields`);
   return res.data;
+}
+
+const fieldPath = (name: string) => `${basePath}/fields/${encodeURIComponent(name)}`;
+
+// Пользовательские поля каталога (прокси POST/PUT/DELETE /normalization-fields движка)
+export async function createNormalizationField(data: NormalizationFieldType): Promise<unknown> {
+  const res = await axiosApi.post(`${basePath}/fields`, data);
+  return res.data;
+}
+
+/** Тело передаётся целиком (NormalizationFieldSchema) */
+export async function updateNormalizationField(
+  name: string,
+  data: NormalizationFieldType,
+): Promise<unknown> {
+  const res = await axiosApi.put(fieldPath(name), data);
+  return res.data;
+}
+
+export async function deleteNormalizationField(name: string): Promise<void> {
+  await axiosApi.delete(fieldPath(name));
 }
 
 // Применяет профиль к raw-событию без сохранения

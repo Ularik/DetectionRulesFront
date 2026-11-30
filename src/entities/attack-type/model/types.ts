@@ -1,11 +1,46 @@
+/** Происхождение типа атаки: system — встроенный (менять и удалять нельзя), custom — добавлен вручную */
+export type AttackTypeSource = "system" | "custom";
+
+/** AttackSchema — элемент GET /attack-types/ */
 export interface AttackTypes {
   label: string;
   value: string;
+  description: string;
+  source: AttackTypeSource | null;
+  /** Области применения (web, linux, ...) */
+  scopes: string[];
+  /** Сколько правил обнаружения используют этот тип атаки */
+  rule_count: number;
 }
 
 export interface AttackApiResponseTypes {
   items: AttackTypes[];
   count: number;
+}
+
+/** AttackTypeCreateSchema — POST /attack-types/ (повторный value — 409) */
+export interface AttackTypeCreate {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/** AttackTypeUpdateSchema — PUT /attack-types/{value}: меняются только label и description */
+export interface AttackTypeUpdate {
+  label: string;
+  description?: string;
+}
+
+/** AttackTypeResponseSchema */
+export interface AttackTypeResponse {
+  success: boolean;
+  attack_type: AttackTypeCreate;
+}
+
+/** AttackTypeDeleteResponseSchema */
+export interface AttackTypeDeleteResponse {
+  success: boolean;
+  deleted: string;
 }
 
 // GET /attack-types/attach-group — инциденты одного source_ip, сгруппированные по типам атак

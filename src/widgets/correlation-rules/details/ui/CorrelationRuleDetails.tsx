@@ -7,7 +7,13 @@ import axios from "axios";
 import { Trash2, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { routes } from "@/shared/config";
-import { useCorrelationRule, type CorrelationRuleType } from "@/entities/correlation-rule";
+import { toast } from "sonner";
+import {
+  useCorrelationFolderAssignments,
+  useCorrelationRule,
+  type CorrelationRuleType,
+} from "@/entities/correlation-rule";
+import { getErrorMessage } from "@/shared/lib/errors";
 import {
   CorrelationRuleForm,
   correlationRuleFormDefaults,
@@ -16,6 +22,7 @@ import {
   type CorrelationRuleFormTab,
 } from "@/features/correlation-rule/upsert";
 import { DeleteCorrelationRulesDialog } from "@/features/correlation-rule/delete";
+import { RuleFolderSelect, useAssignCorrelationRuleFolder } from "@/features/correlation-rule/folder";
 import { CorrelationRuleHistory } from "./CorrelationRuleHistory";
 
 // Правая панель раздела «Правила корреляции» (макет public/images/correlation-rules.jpeg)
@@ -85,6 +92,45 @@ function RuleMeta({ rule }: { rule: CorrelationRuleType }) {
   );
 }
 
+/** Папка правила в форме: выбор хранится до сохранения, перенос — PUT /correlation-folders/rules/{id} после него.
+ * baseFolderId — папка, от которой считается изменение: у существующего правила — текущая, у нового — предложенная */
+function useRuleFolder(correlationId?: string, suggestedFolderId?: string) {
+  const { data: assignments } = useCorrelationFolderAssignments();
+  const assign = useAssignCorrelationRuleFolder();
+  // Панель не перемонтируется при переходе к другому правилу — выбор привязан к correlationId
+  const [choice, setChoice] = useState<{ ruleId?: string; folderId: string }>();
+
+  const currentFolderId = correlationId
+    ? (assignments?.find((item) => item.correlation_id === correlationId)?.folder_id ?? "")
+    : "";
+  const value =
+    choice && choice.ruleId === correlationId
+      ? choice.folderId
+      : correlationId
+        ? currentFolderId
+        : (suggestedFolderId ?? "");
+
+  const commit = async (savedId: string) => {
+    // У нового правила папки ещё нет; у существующего не трогаем, пока привязки не загрузились
+    const before = correlationId ? (assignments ? currentFolderId : value) : "";
+    if (value === before) return;
+    try {
+      await assign.mutateAsync({ correlation_id: savedId, folder_id: value || null });
+    } catch (error) {
+      toast.error(getErrorMessage(error, `Правило ${savedId} сохранено, но не перемещено в папку`));
+    }
+  };
+
+  const field = (
+    <RuleFolderSelect
+      value={value}
+      onChange={(folderId) => setChoice({ ruleId: correlationId, folderId })}
+      disabled={Boolean(correlationId) && !assignments}
+    />
+  );
+  return { field, commit };
+}
+
 function DeleteRuleAction({ correlationId }: { correlationId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -116,6 +162,7 @@ export function CorrelationRuleDetails({
   initialTab?: CorrelationRuleFormTab;
 }) {
   const { data: rule, isPending, error, refetch } = useCorrelationRule(correlationId);
+  const folder = useRuleFolder(correlationId);
 
   if (isPending) return <PanelSkeleton />;
   if (error || !rule) {
@@ -140,13 +187,21 @@ export function CorrelationRuleDetails({
       meta={<RuleMeta rule={rule} />}
       history={<CorrelationRuleHistory correlationId={rule.correlation_id} />}
       actions={<DeleteRuleAction correlationId={rule.correlation_id} />}
+      folderField={folder.field}
+      onSaved={folder.commit}
     />
   );
 }
 
-/** Создание правила; copyFrom — «Копировать»: форма открывается с копией правила */
-export function CorrelationRuleCreate({ copyFrom }: { copyFrom?: string }) {
+/** Создание правила; copyFrom — «Копировать»: форма открывается с копией правила (и её папкой);
+ * folderId — папка, выбранная в дереве списка */
+export function CorrelationRuleCreate({ copyFrom, folderId }: { copyFrom?: string; folderId?: string }) {
   const { data: source, isPending, error } = useCorrelationRule(copyFrom ?? "");
+  const { data: assignments } = useCorrelationFolderAssignments();
+  const sourceFolderId = copyFrom
+    ? assignments?.find((item) => item.correlation_id === copyFrom)?.folder_id
+    : undefined;
+  const folder = useRuleFolder(undefined, sourceFolderId ?? folderId);
 
   if (!copyFrom) {
     return (
@@ -155,6 +210,8 @@ export function CorrelationRuleCreate({ copyFrom }: { copyFrom?: string }) {
         mode="create"
         variant="page"
         defaultValues={correlationRuleFormDefaults}
+        folderField={folder.field}
+        onSaved={folder.commit}
       />
     );
   }
@@ -170,6 +227,8 @@ export function CorrelationRuleCreate({ copyFrom }: { copyFrom?: string }) {
       variant="page"
       defaultValues={correlationRuleToCopyValues(source)}
       meta={<span className="text-xs text-ink-muted">Копия правила {copyFrom}</span>}
+      folderField={folder.field}
+      onSaved={folder.commit}
     />
   );
 }

@@ -7,8 +7,11 @@ import axios from "axios";
 import { Trash2, X } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { routes } from "@/shared/config";
-import { useRule, type RuleType } from "@/entities/rule";
+import { toast } from "sonner";
+import { useRule, useRuleFolderAssignments, type RuleType } from "@/entities/rule";
+import { getErrorMessage } from "@/shared/lib/errors";
 import { DeleteRulesDialog } from "@/features/rule-delete";
+import { RuleFolderSelect, useAssignRuleFolder } from "@/features/rule-folder";
 import {
   RuleForm,
   ruleFormDefaults,
@@ -73,6 +76,41 @@ function RuleMeta({ rule }: { rule: RuleType }) {
   return <p className="text-xs text-ink-muted">{parts.join("  ·  ")}</p>;
 }
 
+/** Папка правила в форме: выбор хранится до сохранения, перенос — PUT /detection-rule-folders/rules/{id} после него.
+ * У существующего правила изменение считается от текущей папки, у нового — от «без папки» */
+function useRuleFolder(ruleId?: string, suggestedFolderId?: string) {
+  const { data: assignments } = useRuleFolderAssignments();
+  const assign = useAssignRuleFolder();
+  // Панель не перемонтируется при переходе к другому правилу — выбор привязан к ruleId
+  const [choice, setChoice] = useState<{ ruleId?: string; folderId: string }>();
+
+  const currentFolderId = ruleId
+    ? (assignments?.find((item) => item.rule_id === ruleId)?.folder_id ?? "")
+    : "";
+  const value =
+    choice && choice.ruleId === ruleId ? choice.folderId : ruleId ? currentFolderId : (suggestedFolderId ?? "");
+
+  const commit = async (savedId: string) => {
+    // У существующего правила не трогаем папку, пока привязки не загрузились
+    const before = ruleId ? (assignments ? currentFolderId : value) : "";
+    if (value === before) return;
+    try {
+      await assign.mutateAsync({ rule_id: savedId, folder_id: value || null });
+    } catch (error) {
+      toast.error(getErrorMessage(error, `Правило ${savedId} сохранено, но не перемещено в папку`));
+    }
+  };
+
+  const field = (
+    <RuleFolderSelect
+      value={value}
+      onChange={(folderId) => setChoice({ ruleId, folderId })}
+      disabled={Boolean(ruleId) && !assignments}
+    />
+  );
+  return { field, commit };
+}
+
 function DeleteRuleAction({ ruleId }: { ruleId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -98,6 +136,7 @@ function DeleteRuleAction({ ruleId }: { ruleId: string }) {
 
 export function RuleDetails({ ruleId, initialTab }: { ruleId: string; initialTab?: RuleFormTab }) {
   const { data: rule, isPending, error, refetch } = useRule(ruleId);
+  const folder = useRuleFolder(ruleId);
 
   if (isPending) return <PanelSkeleton />;
   if (error || !rule) {
@@ -121,17 +160,41 @@ export function RuleDetails({ ruleId, initialTab }: { ruleId: string; initialTab
       meta={<RuleMeta rule={rule} />}
       history={<RuleHistory ruleId={rule.rule_id} />}
       actions={<DeleteRuleAction ruleId={rule.rule_id} />}
+      folderField={folder.field}
+      onSaved={folder.commit}
     />
   );
 }
 
-/** Создание правила; copyFrom — «Копировать»: форма открывается с копией правила */
-export function RuleCreate({ copyFrom }: { copyFrom?: string }) {
+/** Создание правила; copyFrom — «Копировать»: форма открывается с копией правила (и её папкой);
+ * folderId — папка, выбранная в дереве списка */
+export function RuleCreate({ copyFrom, folderId }: { copyFrom?: string; folderId?: string }) {
   const { data: source, isPending, error } = useRule(copyFrom ?? "");
+  const { data: assignments } = useRuleFolderAssignments();
+  const sourceFolderId = copyFrom ? assignments?.find((item) => item.rule_id === copyFrom)?.folder_id : undefined;
+  const folder = useRuleFolder(undefined, sourceFolderId ?? folderId);
 
-  if (!copyFrom) return <RuleForm key="new" mode="create" defaultValues={ruleFormDefaults} />;
+  if (!copyFrom) {
+    return (
+      <RuleForm
+        key="new"
+        mode="create"
+        defaultValues={ruleFormDefaults}
+        folderField={folder.field}
+        onSaved={folder.commit}
+      />
+    );
+  }
   if (isPending) return <PanelSkeleton />;
   if (error || !source) return <PanelMessage title={`Не удалось загрузить правило ${copyFrom} для копирования`} />;
 
-  return <RuleForm key={`copy:${copyFrom}`} mode="create" defaultValues={ruleToCopyValues(source)} />;
+  return (
+    <RuleForm
+      key={`copy:${copyFrom}`}
+      mode="create"
+      defaultValues={ruleToCopyValues(source)}
+      folderField={folder.field}
+      onSaved={folder.commit}
+    />
+  );
 }

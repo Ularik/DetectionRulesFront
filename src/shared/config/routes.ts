@@ -17,6 +17,8 @@ export const routes = {
     `/admin/organizations/${encodeURIComponent(organizationId)}/edit`,
   rules: "/admin/rules",
   ruleNew: "/admin/rules/new",
+  /** Создание правила сразу в папке (выбранной в дереве папок) */
+  ruleNewInFolder: (folderId: string) => `/admin/rules/new?folder=${encodeURIComponent(folderId)}`,
   /** copyFrom — открыть форму создания с копией существующего правила */
   ruleCopy: (copyFrom: string) =>
     `/admin/rules/new?copy=${encodeURIComponent(copyFrom)}`,
@@ -33,10 +35,15 @@ export const routes = {
   sourceIpIncidents: (sourceIp: string) =>
     `/admin/incidents/ip/${encodeURIComponent(sourceIp)}`,
   audit: "/admin/audit",
+  /** Справочники: типы атак, типы сценариев, категории обнаружения (?tab=) */
+  references: "/admin/references",
   auditEntry: (auditId: string) =>
     `/admin/audit/${encodeURIComponent(auditId)}`,
   correlationRules: "/admin/correlation-rules",
   correlationRuleNew: "/admin/correlation-rules/new",
+  /** Создание правила сразу в папке (выбранной в дереве папок) */
+  correlationRuleNewInFolder: (folderId: string) =>
+    `/admin/correlation-rules/new?folder=${encodeURIComponent(folderId)}`,
   /** copyFrom — открыть форму создания с копией существующего правила корреляции */
   correlationRuleCopy: (copyFrom: string) =>
     `/admin/correlation-rules/new?copy=${encodeURIComponent(copyFrom)}`,

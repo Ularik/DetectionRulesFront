@@ -6,4 +6,6 @@ export const correlationRuleKeys = {
   sequenceOptions: () => [...correlationRuleKeys.all, "sequence"] as const,
   scenarioTypes: () => [...correlationRuleKeys.all, "scenario-types"] as const,
   groupByFields: () => [...correlationRuleKeys.all, "group-by"] as const,
+  folders: () => [...correlationRuleKeys.all, "folders"] as const,
+  folderAssignments: () => [...correlationRuleKeys.folders(), "assignments"] as const,
 };

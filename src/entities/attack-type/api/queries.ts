@@ -4,13 +4,14 @@ import { fetchAttackGroups, fetchAttackTypes } from "./attackTypeApi";
 
 export const attackTypeKeys = {
   all: ["attack-types"] as const,
+  list: () => [...attackTypeKeys.all, "list"] as const,
   groups: (params: AttackGroupsParams) =>
     [...attackTypeKeys.all, "groups", params] as const,
 };
 
 export function useAttackTypes() {
   return useQuery({
-    queryKey: attackTypeKeys.all,
+    queryKey: attackTypeKeys.list(),
     queryFn: fetchAttackTypes,
     staleTime: 5 * 60 * 1000,
   });

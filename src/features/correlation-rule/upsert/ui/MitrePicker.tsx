@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, ExternalLink, Info, Plus, Search, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, ExternalLink, Info, Search, X } from "lucide-react";
 import {
   getMitreTechniqueStatus,
   useMitreTechniques,
@@ -23,12 +23,6 @@ const formatTactic = (tactic: string) =>
 
 const STATUS_TEXT = { revoked: "отозвана", deprecated: "устарела" } as const;
 
-export interface MitreCandidate {
-  mitreId: string;
-  /** Правила обнаружения цепочки, к которым привязана техника */
-  ruleIds: string[];
-}
-
 function techniqueWarning(id: string, technique: MitreTechnique | undefined, loaded: boolean) {
   if (!loaded) return null;
   if (!technique) return "Техники нет в каталоге MITRE";
@@ -41,15 +35,12 @@ function techniqueWarning(id: string, technique: MitreTechnique | undefined, loa
 export function MitrePicker({
   value,
   onChange,
-  candidates,
 }: {
   value: string[];
   onChange: (value: string[]) => void;
-  candidates: MitreCandidate[];
 }) {
   const { data: techniques = [], isPending, isError, refetch } = useMitreTechniques();
   const [expanded, setExpanded] = useState<string | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>([]);
 
   const byId = useMemo(
     () => new Map(techniques.map((technique) => [technique.mitre_id, technique])),
@@ -74,13 +65,6 @@ export function MitrePicker({
           };
         }),
     [techniques, value],
-  );
-
-  const visibleCandidates = candidates.filter(
-    (candidate) =>
-      !value.includes(candidate.mitreId) &&
-      !dismissed.includes(candidate.mitreId) &&
-      (!byId.size || getMitreTechniqueStatus(byId.get(candidate.mitreId) ?? { revoked: false, deprecated: false }) === "active"),
   );
 
   const add = (id: string) => !value.includes(id) && onChange([...value, id]);
@@ -167,50 +151,6 @@ export function MitrePicker({
             );
           })}
         </ul>
-      )}
-
-      {visibleCandidates.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-xl border border-[#d9ebfc] bg-[#f6faff] px-3 py-2.5">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0b4f94]">
-            <Sparkles aria-hidden className="size-4" />
-            Кандидаты из правил обнаружения цепочки
-          </span>
-          <ul className="flex flex-col gap-1.5">
-            {visibleCandidates.map((candidate) => {
-              const technique = byId.get(candidate.mitreId);
-              return (
-                <li key={candidate.mitreId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                  <span className="min-w-0 flex-1 text-ink">
-                    <span className="font-mono font-semibold">{candidate.mitreId}</span>
-                    {technique && <> · {technique.name}</>}
-                    <span className="ml-1 text-[11px] text-ink-muted">
-                      из {candidate.ruleIds.join(", ")}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => add(candidate.mitreId)}
-                    className="inline-flex items-center gap-1 rounded-md bg-brand-light px-2 py-0.5 font-medium text-white hover:bg-brand"
-                  >
-                    <Plus className="size-3" />
-                    Добавить
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDismissed((items) => [...items, candidate.mitreId])}
-                    className="rounded-md px-2 py-0.5 text-ink-muted hover:bg-white hover:text-ink"
-                  >
-                    Отклонить
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="text-[11px] text-ink-muted">
-            Техники уже привязаны к выбранным правилам обнаружения. Подтвердите, только если они описывают
-            результат цепочки: попытка атаки и подтверждённая эксплуатация — разные факты.
-          </p>
-        </div>
       )}
 
       <SearchSelect

@@ -10,6 +10,31 @@ export interface WazuhAgent {
 export interface WazuhDecoder {
   name?: string | null;
   parent?: string | null;
+  /** Комментарий декодера, например «First time user executed the sudo command» */
+  ftscomment?: string | null;
+}
+
+// Сработавшее правило Wazuh (в OpenAPI WazuhEventSchema не описано — поля сняты с ответа backend)
+export interface WazuhRuleMitre {
+  id?: string[] | null;
+  tactic?: string[] | null;
+  technique?: string[] | null;
+}
+
+export interface WazuhRule {
+  id?: string | null;
+  level?: number | null;
+  description?: string | null;
+  groups?: string[] | null;
+  firedtimes?: number | null;
+  mail?: boolean | null;
+  mitre?: WazuhRuleMitre | null;
+  pci_dss?: string[] | null;
+  gdpr?: string[] | null;
+  hipaa?: string[] | null;
+  nist_800_53?: string[] | null;
+  gpg13?: string[] | null;
+  tsc?: string[] | null;
 }
 
 // Поля, которые декодер Wazuh извлёк из журнала (набор зависит от декодера)
@@ -111,6 +136,7 @@ export interface WazuhEvent {
   predecoder?: WazuhPredecoder | null;
   input?: WazuhInput | null;
 
+  rule?: WazuhRule | null;
   data?: WazuhEventData | null;
   source?: EcsEndpoint | null;
   destination?: EcsEndpoint | null;

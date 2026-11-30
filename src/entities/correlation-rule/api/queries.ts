@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   fetchCorrelationRule,
+  fetchCorrelationFolderAssignments,
+  fetchCorrelationFolders,
   fetchCorrelationRules,
   fetchGroupByFields,
   fetchScenarioTypes,
@@ -40,4 +42,16 @@ export const useScenarioTypes = () =>
     queryKey: correlationRuleKeys.scenarioTypes(),
     queryFn: fetchScenarioTypes,
     staleTime: Infinity,
+  });
+
+export const useCorrelationFolders = () =>
+  useQuery({
+    queryKey: correlationRuleKeys.folders(),
+    queryFn: fetchCorrelationFolders,
+  });
+
+export const useCorrelationFolderAssignments = () =>
+  useQuery({
+    queryKey: correlationRuleKeys.folderAssignments(),
+    queryFn: fetchCorrelationFolderAssignments,
   });

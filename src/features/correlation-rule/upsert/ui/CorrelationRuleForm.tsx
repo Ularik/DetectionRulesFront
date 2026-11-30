@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { AlertTriangle, ChevronRight, Save, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   CORRELATION_SEVERITIES,
@@ -13,8 +13,6 @@ import {
   CORRELATION_SEVERITY_LABELS,
   WINDOW_UNITS,
   formatWindow,
-  isRuleStep,
-  ruleStepId,
   useScenarioTypes,
   windowToSeconds,
   type CorrelationSeverity,
@@ -37,12 +35,16 @@ import {
   formValuesToPayload,
   type CorrelationRuleFormValues,
 } from "../model/formValues";
-import { useCreateCorrelationRule, useUpdateCorrelationRule } from "../model/mutations";
+import {
+  useCreateCorrelationRule,
+  useUpdateCorrelationRule,
+} from "../model/mutations";
 import { useConditionCatalog } from "../model/useConditionCatalog";
 import { ConditionsBuilder } from "./ConditionsBuilder";
 import { CorrelationRuleTestPanel } from "./CorrelationRuleTestPanel";
 import { GroupByField } from "./GroupByField";
-import { MitrePicker, type MitreCandidate } from "./MitrePicker";
+import { MitrePicker } from "./MitrePicker";
+import { ScenarioTypeDialog } from "./ScenarioTypeDialog";
 
 // Конструктор правила корреляции: пять последовательных блоков
 // (основное → условия → параметры корреляции → результат → MITRE). Поля — CorrelationRuleRequestCreateUpdateSchema;
@@ -127,6 +129,10 @@ type Props = {
   history?: ReactNode;
   /** Дополнительные действия в футере (например, удаление) */
   actions?: ReactNode;
+  /** Поле «Папка» в блоке «Основная информация» (папки — отдельная фича, состояние у виджета) */
+  folderField?: ReactNode;
+  /** После успешного сохранения правила, до перехода (например, перенос в выбранную папку) */
+  onSaved?: (correlationId: string) => Promise<void> | void;
 };
 
 export function CorrelationRuleForm({
@@ -138,6 +144,8 @@ export function CorrelationRuleForm({
   meta,
   history,
   actions,
+  folderField,
+  onSaved,
 }: Props) {
   const router = useRouter();
   const formId = useId();
@@ -149,6 +157,7 @@ export function CorrelationRuleForm({
   );
 
   const { data: scenarioTypes = [], isPending: isScenarioTypesPending } = useScenarioTypes();
+  const [scenarioDialogOpen, setScenarioDialogOpen] = useState(false);
   const { data: techniques = [] } = useMitreTechniques();
   const catalog = useConditionCatalog();
   const createMutation = useCreateCorrelationRule();
@@ -160,15 +169,15 @@ export function CorrelationRuleForm({
     register,
     handleSubmit,
     getValues,
+    setValue,
     formState: { errors },
   } = useForm<CorrelationRuleFormValues>({ defaultValues });
 
-  const [description, scenarioType, sequence, windowAmount, windowUnit, minCategories] = useWatch({
+  const [description, scenarioType, windowAmount, windowUnit, minCategories] = useWatch({
     control,
     name: [
       "description",
       "scenario_type",
-      "sequence",
       "window_amount",
       "window_unit",
       "min_unique_categories",
@@ -192,20 +201,6 @@ export function CorrelationRuleForm({
     scenarioTypes.length > 0 &&
     !scenarioTypes.some((item) => item.value === scenarioType);
 
-  // Кандидаты MITRE — техники, уже привязанные к правилам обнаружения цепочки
-  const mitreCandidates = useMemo<MitreCandidate[]>(() => {
-    const map = new Map<string, string[]>();
-    for (const step of sequence) {
-      if (!isRuleStep(step)) continue;
-      const rule = catalog.rulesById.get(ruleStepId(step));
-      for (const id of rule?.mitre_ids ?? []) {
-        const ruleIds = map.get(id) ?? [];
-        if (!ruleIds.includes(rule!.rule_id)) map.set(id, [...ruleIds, rule!.rule_id]);
-      }
-    }
-    return [...map.entries()].map(([mitreId, ruleIds]) => ({ mitreId, ruleIds }));
-  }, [sequence, catalog.rulesById]);
-
   const windowSeconds = isPositiveInt(windowAmount)
     ? windowToSeconds(Number(windowAmount), windowUnit)
     : null;
@@ -221,6 +216,7 @@ export function CorrelationRuleForm({
             ? await updateMutation.mutateAsync({ correlation_id: correlationId, data: payload })
             : await createMutation.mutateAsync(payload);
         const savedId = saved?.correlation_id ?? correlationId;
+        if (savedId) await onSaved?.(savedId);
         toast.success(
           isEdit ? `Правило ${savedId} сохранено` : savedId ? `Правило ${savedId} создано` : "Правило создано",
         );
@@ -348,17 +344,38 @@ export function CorrelationRuleForm({
                 name="scenario_type"
                 rules={{ validate: (value) => Boolean(value.trim()) || required("Тип сценария") }}
                 render={({ field }) => (
-                  <SearchSelect
-                    value={field.value}
-                    onChange={field.onChange}
-                    options={scenarioSelectOptions}
-                    loading={isScenarioTypesPending}
-                    placeholder="Выберите тип сценария"
-                    searchPlaceholder="Поиск сценария…"
-                    ariaLabel="Тип сценария"
-                    invalid={Boolean(errors.scenario_type)}
-                  />
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <SearchSelect
+                        value={field.value}
+                        onChange={field.onChange}
+                        options={scenarioSelectOptions}
+                        loading={isScenarioTypesPending}
+                        placeholder="Выберите тип сценария"
+                        searchPlaceholder="Поиск сценария…"
+                        ariaLabel="Тип сценария"
+                        invalid={Boolean(errors.scenario_type)}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setScenarioDialogOpen(true)}
+                      title="Добавить тип сценария"
+                      aria-label="Добавить тип сценария"
+                      className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-light/50 bg-white text-brand-light transition-colors hover:bg-[#eef5ff]"
+                    >
+                      <Plus className="size-4" />
+                    </button>
+                  </div>
                 )}
+              />
+              <ScenarioTypeDialog
+                open={scenarioDialogOpen}
+                onOpenChange={setScenarioDialogOpen}
+                existingValues={scenarioTypes.map((item) => item.value)}
+                onCreated={(value) =>
+                  setValue("scenario_type", value, { shouldDirty: true, shouldValidate: true })
+                }
               />
               {scenarioUnknown && (
                 <Warning>Значения «{scenarioType}» нет в справочнике типов сценариев — выберите актуальное</Warning>
@@ -382,6 +399,11 @@ export function CorrelationRuleForm({
                 className={textareaClass}
               />
             </Field>
+            {folderField && (
+              <Field label="Папка" hint="Группировка в списке правил; на срабатывание не влияет">
+                {folderField}
+              </Field>
+            )}
           </Section>
 
           {/* 2. Условия корреляции */}
@@ -584,7 +606,7 @@ export function CorrelationRuleForm({
               }}
               render={({ field }) => (
                 <div className="flex flex-col gap-1.5" data-invalid={errors.mitre_ids ? true : undefined}>
-                  <MitrePicker value={field.value} onChange={field.onChange} candidates={mitreCandidates} />
+                  <MitrePicker value={field.value} onChange={field.onChange} />
                   {errors.mitre_ids?.message && (
                     <p className="text-[11px] text-red-600">{errors.mitre_ids.message}</p>
                   )}

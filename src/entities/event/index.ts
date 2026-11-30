@@ -10,6 +10,8 @@ export type {
   WazuhPredecoder,
   WazuhInput,
   WazuhEventData,
+  WazuhRule,
+  WazuhRuleMitre,
   EcsEndpoint,
   EventSourceContext,
   EventRef,

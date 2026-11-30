@@ -12,10 +12,14 @@ export type {
   RuleApiResponse,
   AllRulesResponse,
   DetectionCategory,
+  DetectionCategoryCreate,
   DetectionScope,
   RuleTestRequest,
   RuleTestResponse,
   MetaType,
+  RuleFolder,
+  RuleFolderCreate,
+  RuleFolderAssignment,
 } from "./model/types";
 export {
   RULES_MAX_LIMIT,
@@ -26,11 +30,18 @@ export {
   fetchSeverityHints,
   fetchDetectionCategories,
   fetchDetectionScopes,
+  createDetectionCategory,
   createRule,
   updateRule,
   patchRuleStatus,
   deleteRule,
   testRule,
+  fetchRuleFolders,
+  fetchRuleFolderAssignments,
+  createRuleFolder,
+  updateRuleFolder,
+  deleteRuleFolder,
+  assignRuleFolder,
 } from "./api/ruleApi";
 export { ruleKeys } from "./api/queryKeys";
 export {
@@ -40,6 +51,8 @@ export {
   useSeverityHints,
   useDetectionCategories,
   useDetectionScopes,
+  useRuleFolders,
+  useRuleFolderAssignments,
 } from "./api/queries";
 export {
   RULE_SEVERITY_STYLES,

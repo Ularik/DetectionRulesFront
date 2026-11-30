@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,8 @@ import {
   ChevronDown,
   CircleCheck,
   Copy,
+  Folder,
+  FolderInput,
   History,
   Layers,
   MoreHorizontal,
@@ -32,22 +34,41 @@ import { SelectPill } from "@/shared/ui/select-pill";
 import { SearchInput } from "@/shared/ui/search-input";
 import { PageHeader, pageStackClass } from "@/shared/ui/page-header";
 import { cn } from "@/shared/lib/utils";
+import { useStoredFlag } from "@/shared/lib/useStoredFlag";
+import {
+  FolderFilterPill,
+  FolderTree,
+  FolderTreeRail,
+  folderFilterLabel,
+  matchesFolderFilter,
+  type FolderTreeFilter,
+  type FolderTreeGroup,
+} from "@/shared/ui/folder-tree";
 import { routes } from "@/shared/config";
 import {
   CORRELATION_SEVERITIES,
   CORRELATION_SEVERITY_LABELS,
   CorrelationSeverityBadge,
   formatWindow,
+  useCorrelationFolderAssignments,
+  useCorrelationFolders,
   useCorrelationRules,
-  useSequenceOptions,
+  type CorrelationFolder,
   type CorrelationRuleType,
   type CorrelationSeverity,
 } from "@/entities/correlation-rule";
+import { useMitreTactics } from "@/entities/mitre-technique";
 import { useSetCorrelationRuleStatus } from "@/features/correlation-rule/toggle-status";
 import { DeleteCorrelationRulesDialog } from "@/features/correlation-rule/delete";
+import {
+  AssignFolderDialog,
+  CorrelationFolderDialog,
+  DeleteCorrelationFolderDialog,
+} from "@/features/correlation-rule/folder";
 
 // Вёрстка по макету «Правила корреляции» (public/images/correlation-rules.jpeg): поиск, фильтры, счётчики,
-// таблица с выбором строк; форма правила (detail) открывается справа
+// таблица с выбором строк; форма правила (detail) открывается справа. Слева — дерево папок (тактика MITRE → папка),
+// оно фильтрует таблицу; когда места нет, вместо дерева — фильтр «Папка»
 
 const ALL = "";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -71,10 +92,11 @@ function formatDateTime(value: string | null) {
 
 const lastChange = (rule: CorrelationRuleType) => rule.updated_at || rule.created_at;
 
-function matchesSearch(rule: CorrelationRuleType, query: string) {
+function matchesSearch(rule: CorrelationRuleType, query: string, folderName?: string) {
   if (!query) return true;
   return [
     rule.correlation_id,
+    folderName,
     rule.description,
     rule.scenario_type,
     ...rule.sequence,
@@ -119,7 +141,10 @@ type Props = {
 export function CorrelationRulesList({ selectedId, detail }: Props) {
   const router = useRouter();
   const { data: rules = [], isPending, isError, isFetching, refetch } = useCorrelationRules();
-  const { data: sequenceOptions = [] } = useSequenceOptions();
+  const foldersQuery = useCorrelationFolders();
+  const { data: assignments = [] } = useCorrelationFolderAssignments();
+  // Тактики MITRE — группы дерева папок; шаги sequence, совпавшие с тактикой, подписываются её названием
+  const { data: tactics = [] } = useMitreTactics();
   const setStatus = useSetCorrelationRuleStatus({ silent: true });
 
   const [search, setSearch] = useState("");
@@ -132,15 +157,78 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
+  const [folderFilter, setFolderFilter] = useState<FolderTreeFilter>({ kind: "all" });
+  const [folderDialog, setFolderDialog] = useState<{ folder?: CorrelationFolder; tactic?: string } | null>(null);
+  const [deleteFolder, setDeleteFolder] = useState<CorrelationFolder | null>(null);
+  const [assignIds, setAssignIds] = useState<string[]>([]);
+  const [treeCollapsed, setTreeCollapsed] = useStoredFlag("correlation-rules:folder-tree-collapsed");
+
+  const folders = useMemo(() => foldersQuery.data ?? [], [foldersQuery.data]);
+  const folderById = useMemo(() => new Map(folders.map((folder) => [folder.folder_id, folder])), [folders]);
+  // Привязки к удалённым папкам не учитываются — такое правило считается «без папки»
+  const folderOfRule = useMemo(
+    () =>
+      new Map(
+        assignments
+          .filter((item) => item.folder_id && folderById.has(item.folder_id))
+          .map((item) => [item.correlation_id, folderById.get(item.folder_id!)!]),
+      ),
+    [assignments, folderById],
+  );
+
+  const { folderCounts, folderGroups, withoutFolder } = useMemo(() => {
+    const counts = new Map<string, number>();
+    let none = 0;
+    for (const rule of rules) {
+      const folder = folderOfRule.get(rule.correlation_id);
+      if (folder) counts.set(folder.folder_id, (counts.get(folder.folder_id) ?? 0) + 1);
+      else none += 1;
+    }
+    // Порядок тактик — как в справочнике /mitre/tactics, неизвестные тактики в конце
+    const order = new Map(tactics.map((tactic, index) => [tactic.value, index]));
+    const byTactic = new Map<string, CorrelationFolder[]>();
+    for (const folder of folders) {
+      byTactic.set(folder.mitre_tactic, [...(byTactic.get(folder.mitre_tactic) ?? []), folder]);
+    }
+    const groups: FolderTreeGroup[] = [...byTactic.entries()]
+      .map(([tactic, items]) => ({
+        key: tactic,
+        label: tactics.find((item) => item.value === tactic)?.label ?? tactic,
+        folders: [...items]
+          .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+          .map((folder) => ({ id: folder.folder_id, name: folder.name, count: counts.get(folder.folder_id) ?? 0 })),
+        count: items.reduce((sum, folder) => sum + (counts.get(folder.folder_id) ?? 0), 0),
+      }))
+      .sort(
+        (a, b) =>
+          (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity) ||
+          a.label.localeCompare(b.label, "ru"),
+      );
+    return { folderCounts: counts, folderGroups: groups, withoutFolder: none };
+  }, [rules, folders, folderOfRule, tactics]);
+
+  // Выбранная папка могла быть удалена — тогда фильтр сбрасывается
+  const activeFolderFilter: FolderTreeFilter =
+    folderFilter.kind === "folder" && foldersQuery.data && !folderById.has(folderFilter.id)
+      ? { kind: "all" }
+      : folderFilter;
+
 
   const compact = Boolean(detail);
   const sequenceLabel = (value: string) =>
-    sequenceOptions.find((item) => item.value === value)?.label ?? value;
+    tactics.find((item) => item.value === value)?.label ?? value;
   const scenarioOptions = [...new Set(rules.map((rule) => rule.scenario_type))].filter(Boolean).sort();
 
   const query = search.trim().toLowerCase();
   const filtered = rules
-    .filter((rule) => matchesSearch(rule, query))
+    .filter((rule) => matchesSearch(rule, query, folderOfRule.get(rule.correlation_id)?.name))
+    .filter((rule) => {
+      const folder = folderOfRule.get(rule.correlation_id);
+      return matchesFolderFilter(
+        activeFolderFilter,
+        folder && { id: folder.folder_id, groupKey: folder.mitre_tactic },
+      );
+    })
     .filter((rule) => !scenarioFilter || rule.scenario_type === scenarioFilter)
     .filter((rule) => !severityFilter || rule.severity === severityFilter)
     .filter((rule) => {
@@ -226,7 +314,42 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
 
   const filterLabel = (value: string, label: (value: string) => string) => (value ? label(value) : "Все");
 
-  const columnCount = compact ? 7 : 10;
+  const columnCount = compact ? 7 : 11;
+
+  const changeFolderFilter = (filter: FolderTreeFilter) => {
+    setFolderFilter(filter);
+    setPage(1);
+  };
+
+  const requestDeleteFolder = (folderId: string) => {
+    const folder = folderById.get(folderId);
+    if (!folder) return;
+    const count = folderCounts.get(folder.folder_id) ?? 0;
+    if (count > 0) {
+      toast.info(`В папке «${folder.name}» правил: ${count}. Сначала переместите их в другую папку`);
+      return;
+    }
+    setDeleteFolder(folder);
+  };
+
+  // Текущая папка выбранных правил, если она у всех одна — подставляется в диалог переноса
+  const assignInitialFolder = (() => {
+    const ids = new Set(assignIds.map((ruleId) => folderOfRule.get(ruleId)?.folder_id ?? ""));
+    return ids.size === 1 ? [...ids][0] : undefined;
+  })();
+
+  const newRuleHref =
+    activeFolderFilter.kind === "folder"
+      ? routes.correlationRuleNewInFolder(activeFolderFilter.id)
+      : routes.correlationRuleNew;
+
+  // Дерево — колонка слева; при открытой форме справа ему хватает места только на 2xl.
+  // Свёрнутое дерево фильтровать не даёт — тогда фильтр «Папка» показывается всегда
+  const treeVisibleClass = detail ? "2xl:block" : "lg:block";
+  const pillHiddenClass = treeCollapsed ? undefined : detail ? "2xl:hidden" : "lg:hidden";
+  const treeColumn = treeCollapsed ? "48px" : "240px";
+  const activeFolderLabel = folderFilterLabel(activeFolderFilter, { groups: folderGroups });
+
 
   return (
     <section className={pageStackClass}>
@@ -243,7 +366,7 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
           label="Поиск правил корреляции"
         />
         <Link
-          href={routes.correlationRuleNew}
+          href={newRuleHref}
           scroll={false}
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-light px-4 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand"
         >
@@ -295,6 +418,12 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
             </option>
           ))}
         </SelectPill>
+        <FolderFilterPill
+          className={pillHiddenClass}
+          filter={activeFolderFilter}
+          onChange={changeFolderFilter}
+          groups={folderGroups}
+        />
         <button
           type="button"
           onClick={() => refetch()}
@@ -310,9 +439,34 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
       <div
         className={cn(
           "grid items-start gap-5",
-          detail && "xl:grid-cols-[minmax(0,1fr)_minmax(440px,520px)]",
+          detail
+            ? "xl:grid-cols-[minmax(0,1fr)_minmax(440px,520px)] 2xl:grid-cols-[var(--tree-col)_minmax(0,1fr)_minmax(440px,520px)]"
+            : "lg:grid-cols-[var(--tree-col)_minmax(0,1fr)]",
         )}
+        style={{ "--tree-col": treeColumn } as CSSProperties}
       >
+        <aside className={cn("hidden min-w-0 lg:sticky lg:top-5", treeVisibleClass)}>
+          {treeCollapsed ? (
+            <FolderTreeRail activeLabel={activeFolderLabel} onExpand={() => setTreeCollapsed(false)} />
+          ) : (
+            <FolderTree
+              groups={folderGroups}
+              total={rules.length}
+              withoutFolder={withoutFolder}
+              filter={activeFolderFilter}
+              onFilterChange={changeFolderFilter}
+              loading={foldersQuery.isPending}
+              error={foldersQuery.isError}
+              onRetry={() => foldersQuery.refetch()}
+              onCreate={(tactic) => setFolderDialog({ tactic })}
+              onEdit={(folderId) => setFolderDialog({ folder: folderById.get(folderId) })}
+              emptyHint="Папок пока нет. Папка привязана к тактике MITRE и помогает группировать правила."
+              onDelete={requestDeleteFolder}
+              onCollapse={() => setTreeCollapsed(true)}
+            />
+          )}
+        </aside>
+
         <div className={cn("flex min-w-0 flex-col gap-5", detail && "order-2 xl:order-1")}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard icon={Layers} tone="blue" label="Всего правил" value={stats.total} loading={isPending} />
@@ -371,6 +525,14 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
                 <button
                   type="button"
                   disabled={!selectedRules.length}
+                  onClick={() => setAssignIds(selectedRules.map((rule) => rule.correlation_id))}
+                  className={actionButtonClass}
+                >
+                  <FolderInput className="size-4" /> В папку
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedRules.length}
                   onClick={() => setDeleteIds(selectedRules.map((rule) => rule.correlation_id))}
                   className={actionButtonClass}
                 >
@@ -405,6 +567,7 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
                       </th>
                       <SortHead sort={sort} onSort={toggleSort} sortKey="id">ID</SortHead>
                       <SortHead sort={sort} onSort={toggleSort} sortKey="description">Название</SortHead>
+                      {!compact && <th className={headClass}>Папка</th>}
                       <SortHead sort={sort} onSort={toggleSort} sortKey="scenario">Сценарий</SortHead>
                       {!compact && <th className={headClass}>Условия / последовательность</th>}
                       {!compact && <th className={headClass}>Group by</th>}
@@ -476,6 +639,11 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
                                 {rule.description || "—"}
                               </span>
                             </td>
+                            {!compact && (
+                              <td className={cn(cellClass, "max-w-[160px]")}>
+                                <FolderCell folder={folderOfRule.get(rule.correlation_id)} tactics={tactics} />
+                              </td>
+                            )}
                             <td className={cn(cellClass, "max-w-[180px] font-mono text-xs break-words")}>
                               {rule.scenario_type}
                             </td>
@@ -534,6 +702,7 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
                                     )
                                   }
                                   onDelete={() => setDeleteIds([rule.correlation_id])}
+                                  onMove={() => setAssignIds([rule.correlation_id])}
                                 />
                               </div>
                             </td>
@@ -583,6 +752,31 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
             router.push(routes.correlationRules, { scroll: false });
           }
         }}
+      />
+
+      <CorrelationFolderDialog
+        open={folderDialog !== null}
+        onOpenChange={(open) => !open && setFolderDialog(null)}
+        folder={folderDialog?.folder}
+        defaultTactic={
+          folderDialog?.tactic ??
+          (activeFolderFilter.kind === "group" ? activeFolderFilter.key : undefined)
+        }
+        onSaved={(folder) => changeFolderFilter({ kind: "folder", id: folder.folder_id })}
+      />
+      <DeleteCorrelationFolderDialog
+        folder={deleteFolder}
+        onOpenChange={(open) => !open && setDeleteFolder(null)}
+        onDeleted={(folderId) => {
+          if (activeFolderFilter.kind === "folder" && activeFolderFilter.id === folderId) {
+            changeFolderFilter({ kind: "all" });
+          }
+        }}
+      />
+      <AssignFolderDialog
+        ruleIds={assignIds}
+        initialFolderId={assignInitialFolder}
+        onOpenChange={(open) => !open && setAssignIds([])}
       />
     </section>
   );
@@ -696,14 +890,36 @@ function StatusPill({ enabled }: { enabled: boolean }) {
   );
 }
 
+function FolderCell({
+  folder,
+  tactics,
+}: {
+  folder?: CorrelationFolder;
+  tactics: { value: string; label: string }[];
+}) {
+  if (!folder) return <span className="text-ink-muted">—</span>;
+  const tactic = tactics.find((item) => item.value === folder.mitre_tactic)?.label ?? folder.mitre_tactic;
+  return (
+    <span className="flex flex-col gap-0.5" title={`${tactic} / ${folder.name}`}>
+      <span className="flex items-center gap-1.5">
+        <Folder aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+        <span className="line-clamp-2 break-words">{folder.name}</span>
+      </span>
+      <span className="truncate text-xs text-ink-muted">{tactic}</span>
+    </span>
+  );
+}
+
 function RowMenu({
   rule,
   onToggle,
   onDelete,
+  onMove,
 }: {
   rule: CorrelationRuleType;
   onToggle: () => void;
   onDelete: () => void;
+  onMove: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const run = (action: () => void) => () => {
@@ -731,6 +947,9 @@ function RowMenu({
         <Link href={routes.correlationRuleHistory(rule.correlation_id)} scroll={false} className={menuItemClass}>
           <History className="size-4" /> История изменений
         </Link>
+        <button type="button" onClick={run(onMove)} className={menuItemClass}>
+          <FolderInput className="size-4" /> Переместить в папку
+        </button>
         <button type="button" onClick={run(onToggle)} className={menuItemClass}>
           <Power className="size-4" /> {rule.enabled ? "Отключить" : "Включить"}
         </button>

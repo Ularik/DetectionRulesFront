@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -9,6 +9,8 @@ import {
   ChevronDown,
   CircleCheck,
   Copy,
+  Folder,
+  FolderInput,
   Grid2x2,
   Layers,
   MoreHorizontal,
@@ -30,6 +32,16 @@ import { SelectPill } from "@/shared/ui/select-pill";
 import { SearchInput } from "@/shared/ui/search-input";
 import { PageHeader, pageStackClass } from "@/shared/ui/page-header";
 import { cn } from "@/shared/lib/utils";
+import { useStoredFlag } from "@/shared/lib/useStoredFlag";
+import {
+  FolderFilterPill,
+  FolderTree,
+  FolderTreeRail,
+  folderFilterLabel,
+  matchesFolderFilter,
+  type FolderTreeFilter,
+  type FolderTreeItem,
+} from "@/shared/ui/folder-tree";
 import { routes } from "@/shared/config";
 import {
   RULE_SEVERITIES,
@@ -37,14 +49,19 @@ import {
   useAllRules,
   useDetectionCategories,
   useDetectionScopes,
+  useRuleFolderAssignments,
+  useRuleFolders,
+  type RuleFolder,
   type RuleType,
   type SeverityHint,
 } from "@/entities/rule";
 import { useSetRuleStatus } from "@/features/rule-toggle-status";
 import { DeleteRulesDialog } from "@/features/rule-delete";
+import { AssignRuleFolderDialog, DeleteRuleFolderDialog, RuleFolderDialog } from "@/features/rule-folder";
 
 // Вёрстка по макету «Правила обнаружения» (public/images/detect-rules.jpeg): поиск, фильтры, счётчики,
-// панель действий над выбранными правилами и таблица; форма правила (detail) открывается справа
+// панель действий над выбранными правилами и таблица; форма правила (detail) открывается справа.
+// Слева — дерево папок (shared/ui/folder-tree), оно фильтрует таблицу; когда места нет — фильтр «Папка»
 
 const ALL = "";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
@@ -65,10 +82,11 @@ function formatDateTime(value: string | null) {
 
 const lastChange = (rule: RuleType) => rule.updated_at ?? rule.created_at;
 
-function matchesSearch(rule: RuleType, query: string) {
+function matchesSearch(rule: RuleType, query: string, folderName?: string) {
   if (!query) return true;
   return [
     rule.rule_id,
+    folderName,
     rule.description,
     rule.attack_type,
     rule.category,
@@ -133,9 +151,49 @@ export function RulesList({ selectedId, detail }: Props) {
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
   const [isBulkUpdating, setIsBulkUpdating] = useState(false);
+  const [folderFilter, setFolderFilter] = useState<FolderTreeFilter>({ kind: "all" });
+  // null — диалог закрыт, {} — новая папка, { folder } — переименование
+  const [folderDialog, setFolderDialog] = useState<{ folder?: RuleFolder } | null>(null);
+  const [deleteFolder, setDeleteFolder] = useState<RuleFolder | null>(null);
+  const [assignIds, setAssignIds] = useState<string[]>([]);
+  const [treeCollapsed, setTreeCollapsed] = useStoredFlag("rules:folder-tree-collapsed");
 
   const compact = Boolean(detail);
-  const rules = data?.items ?? [];
+  const rules = useMemo(() => data?.items ?? [], [data]);
+
+  const foldersQuery = useRuleFolders();
+  const { data: assignments = [] } = useRuleFolderAssignments();
+  const folders = useMemo(() => foldersQuery.data ?? [], [foldersQuery.data]);
+  const folderById = useMemo(() => new Map(folders.map((folder) => [folder.folder_id, folder])), [folders]);
+  // Привязки к удалённым папкам не учитываются — такое правило считается «без папки»
+  const folderOfRule = useMemo(
+    () =>
+      new Map(
+        assignments
+          .filter((item) => item.folder_id && folderById.has(item.folder_id))
+          .map((item) => [item.rule_id, folderById.get(item.folder_id!)!]),
+      ),
+    [assignments, folderById],
+  );
+  const { treeFolders, withoutFolder } = useMemo(() => {
+    const counts = new Map<string, number>();
+    let none = 0;
+    for (const rule of rules) {
+      const folder = folderOfRule.get(rule.rule_id);
+      if (folder) counts.set(folder.folder_id, (counts.get(folder.folder_id) ?? 0) + 1);
+      else none += 1;
+    }
+    const items: FolderTreeItem[] = [...folders]
+      .sort((a, b) => a.name.localeCompare(b.name, "ru"))
+      .map((folder) => ({ id: folder.folder_id, name: folder.name, count: counts.get(folder.folder_id) ?? 0 }));
+    return { treeFolders: items, withoutFolder: none };
+  }, [rules, folders, folderOfRule]);
+
+  // Выбранная папка могла быть удалена — тогда фильтр сбрасывается
+  const activeFolderFilter: FolderTreeFilter =
+    folderFilter.kind === "folder" && foldersQuery.data && !folderById.has(folderFilter.id)
+      ? { kind: "all" }
+      : folderFilter;
   const scopeName = (value: string | null) =>
     value ? (scopes.find((item) => item.scope === value)?.name ?? value) : "—";
   const categoryName = (value: string) =>
@@ -148,7 +206,11 @@ export function RulesList({ selectedId, detail }: Props) {
 
   const query = search.trim().toLowerCase();
   const filtered = rules
-    .filter((rule) => matchesSearch(rule, query))
+    .filter((rule) => matchesSearch(rule, query, folderOfRule.get(rule.rule_id)?.name))
+    .filter((rule) => {
+      const folder = folderOfRule.get(rule.rule_id);
+      return matchesFolderFilter(activeFolderFilter, folder && { id: folder.folder_id });
+    })
     .filter((rule) => !scopeFilter || rule.scope === scopeFilter)
     .filter((rule) => !categoryFilter || rule.category === categoryFilter)
     .filter((rule) => !severityFilter || rule.severity_hint === severityFilter)
@@ -229,7 +291,39 @@ export function RulesList({ selectedId, detail }: Props) {
 
   const filterLabel = (value: string, label: (value: string) => string) => (value ? label(value) : "Все");
 
-  const columnCount = compact ? 7 : 10;
+  const columnCount = compact ? 7 : 11;
+
+  const changeFolderFilter = (filter: FolderTreeFilter) => {
+    setFolderFilter(filter);
+    setPage(1);
+  };
+
+  const requestDeleteFolder = (folderId: string) => {
+    const folder = folderById.get(folderId);
+    if (!folder) return;
+    const count = treeFolders.find((item) => item.id === folderId)?.count ?? 0;
+    if (count > 0) {
+      toast.info(`В папке «${folder.name}» правил: ${count}. Сначала переместите их в другую папку`);
+      return;
+    }
+    setDeleteFolder(folder);
+  };
+
+  // Текущая папка выбранных правил, если она у всех одна — подставляется в диалог переноса
+  const assignInitialFolder = (() => {
+    const ids = new Set(assignIds.map((ruleId) => folderOfRule.get(ruleId)?.folder_id ?? ""));
+    return ids.size === 1 ? [...ids][0] : undefined;
+  })();
+
+  const newRuleHref =
+    activeFolderFilter.kind === "folder" ? routes.ruleNewInFolder(activeFolderFilter.id) : routes.ruleNew;
+
+  // Дерево — колонка слева; при открытой форме справа ему хватает места только на 2xl.
+  // Свёрнутое дерево фильтровать не даёт — тогда фильтр «Папка» показывается всегда
+  const treeVisibleClass = detail ? "2xl:block" : "lg:block";
+  const pillHiddenClass = treeCollapsed ? undefined : detail ? "2xl:hidden" : "lg:hidden";
+  const treeColumn = treeCollapsed ? "48px" : "240px";
+  const activeFolderLabel = folderFilterLabel(activeFolderFilter, { folders: treeFolders });
 
   return (
     <section className={pageStackClass}>
@@ -246,7 +340,7 @@ export function RulesList({ selectedId, detail }: Props) {
           label="Поиск правил"
         />
         <Link
-          href={routes.ruleNew}
+          href={newRuleHref}
           scroll={false}
           className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand-light px-4 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand"
         >
@@ -309,14 +403,44 @@ export function RulesList({ selectedId, detail }: Props) {
             </option>
           ))}
         </SelectPill>
+        <FolderFilterPill
+          className={pillHiddenClass}
+          filter={activeFolderFilter}
+          onChange={changeFolderFilter}
+          folders={treeFolders}
+        />
       </div>
 
       <div
         className={cn(
           "grid items-start gap-5",
-          detail && "xl:grid-cols-[minmax(0,1fr)_minmax(440px,520px)]",
+          detail
+            ? "xl:grid-cols-[minmax(0,1fr)_minmax(440px,520px)] 2xl:grid-cols-[var(--tree-col)_minmax(0,1fr)_minmax(440px,520px)]"
+            : "lg:grid-cols-[var(--tree-col)_minmax(0,1fr)]",
         )}
+        style={{ "--tree-col": treeColumn } as CSSProperties}
       >
+        <aside className={cn("hidden min-w-0 lg:sticky lg:top-5", treeVisibleClass)}>
+          {treeCollapsed ? (
+            <FolderTreeRail activeLabel={activeFolderLabel} onExpand={() => setTreeCollapsed(false)} />
+          ) : (
+            <FolderTree
+              folders={treeFolders}
+              total={rules.length}
+              withoutFolder={withoutFolder}
+              filter={activeFolderFilter}
+              onFilterChange={changeFolderFilter}
+              loading={foldersQuery.isPending}
+              error={foldersQuery.isError}
+              onRetry={() => foldersQuery.refetch()}
+              onCreate={() => setFolderDialog({})}
+              onEdit={(folderId) => setFolderDialog({ folder: folderById.get(folderId) })}
+              onDelete={requestDeleteFolder}
+              onCollapse={() => setTreeCollapsed(true)}
+            />
+          )}
+        </aside>
+
         <div className={cn("flex min-w-0 flex-col gap-5", detail && "order-2 xl:order-1")}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatCard icon={Layers} tone="blue" label="Всего правил" value={stats.total} loading={isPending} />
@@ -373,6 +497,14 @@ export function RulesList({ selectedId, detail }: Props) {
                 <button
                   type="button"
                   disabled={!selectedRules.length}
+                  onClick={() => setAssignIds(selectedRules.map((rule) => rule.rule_id))}
+                  className={actionButtonClass}
+                >
+                  <FolderInput className="size-4" /> В папку
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedRules.length}
                   onClick={() => setDeleteIds(selectedRules.map((rule) => rule.rule_id))}
                   className={actionButtonClass}
                 >
@@ -404,6 +536,7 @@ export function RulesList({ selectedId, detail }: Props) {
                       </th>
                       <SortHead sort={sort} onSort={toggleSort} sortKey="rule_id">Rule ID</SortHead>
                       <SortHead sort={sort} onSort={toggleSort} sortKey="description">Название</SortHead>
+                      {!compact && <th className={headClass}>Папка</th>}
                       <SortHead sort={sort} onSort={toggleSort} sortKey="scope">Scope</SortHead>
                       {!compact && <SortHead sort={sort} onSort={toggleSort} sortKey="category">Категория</SortHead>}
                       <SortHead sort={sort} onSort={toggleSort} sortKey="severity">Severity</SortHead>
@@ -465,6 +598,11 @@ export function RulesList({ selectedId, detail }: Props) {
                                 {rule.description || "—"}
                               </span>
                             </td>
+                            {!compact && (
+                              <td className={cn(cellClass, "max-w-[160px]")}>
+                                <FolderCell name={folderOfRule.get(rule.rule_id)?.name} />
+                              </td>
+                            )}
                             <td className={cn(cellClass, "whitespace-nowrap")}>
                               {(rule.scope ?? "—").toUpperCase()}
                             </td>
@@ -521,6 +659,7 @@ export function RulesList({ selectedId, detail }: Props) {
                                     )
                                   }
                                   onDelete={() => setDeleteIds([rule.rule_id])}
+                                  onMove={() => setAssignIds([rule.rule_id])}
                                 />
                               </div>
                             </td>
@@ -568,6 +707,27 @@ export function RulesList({ selectedId, detail }: Props) {
           });
           if (selectedId && deleted.includes(selectedId)) router.push(routes.rules, { scroll: false });
         }}
+      />
+
+      <RuleFolderDialog
+        open={folderDialog !== null}
+        onOpenChange={(open) => !open && setFolderDialog(null)}
+        folder={folderDialog?.folder}
+        onSaved={(folder) => changeFolderFilter({ kind: "folder", id: folder.folder_id })}
+      />
+      <DeleteRuleFolderDialog
+        folder={deleteFolder}
+        onOpenChange={(open) => !open && setDeleteFolder(null)}
+        onDeleted={(folderId) => {
+          if (activeFolderFilter.kind === "folder" && activeFolderFilter.id === folderId) {
+            changeFolderFilter({ kind: "all" });
+          }
+        }}
+      />
+      <AssignRuleFolderDialog
+        ruleIds={assignIds}
+        initialFolderId={assignInitialFolder}
+        onOpenChange={(open) => !open && setAssignIds([])}
       />
     </section>
   );
@@ -679,14 +839,26 @@ function MitreChips({ ids }: { ids: string[] }) {
   );
 }
 
+function FolderCell({ name }: { name?: string }) {
+  if (!name) return <span className="text-ink-muted">—</span>;
+  return (
+    <span className="flex items-center gap-1.5" title={name}>
+      <Folder aria-hidden className="size-3.5 shrink-0 text-ink-muted" />
+      <span className="line-clamp-2 break-words">{name}</span>
+    </span>
+  );
+}
+
 function RowMenu({
   rule,
   onToggle,
   onDelete,
+  onMove,
 }: {
   rule: RuleType;
   onToggle: () => void;
   onDelete: () => void;
+  onMove: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const run = (action: () => void) => () => {
@@ -707,6 +879,9 @@ function RowMenu({
         <Link href={routes.ruleHistory(rule.rule_id)} scroll={false} className={menuItemClass}>
           <History className="size-4" /> История изменений
         </Link>
+        <button type="button" onClick={run(onMove)} className={menuItemClass}>
+          <FolderInput className="size-4" /> Переместить в папку
+        </button>
         <button type="button" onClick={run(onToggle)} className={menuItemClass}>
           <Power className="size-4" /> {rule.enabled ? "Отключить" : "Включить"}
         </button>

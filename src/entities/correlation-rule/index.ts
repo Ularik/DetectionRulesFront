@@ -8,6 +8,18 @@ export type {
   CorrelationGroupByFieldsType,
   CorrelationGroupByResponse,
   ScenarioTypesResponse,
+  ScenarioTypeCreate,
+  ScenarioTypeCreateResponse,
+  ScenarioTypeUpdate,
+  ScenarioTypeDeleteResponse,
+  CorrelationFolder,
+  CorrelationFolderListResponse,
+  CorrelationFolderCreate,
+  CorrelationFolderResponse,
+  CorrelationFolderDeleteResponse,
+  CorrelationFolderAssignment,
+  CorrelationFolderAssignmentsResponse,
+  CorrelationFolderAssignResponse,
   CorrelationTestIncident,
   CorrelationRuleTestRequest,
   CorrelationRuleTestResponse,
@@ -23,6 +35,15 @@ export {
   fetchSequenceOptions,
   fetchGroupByFields,
   fetchScenarioTypes,
+  createScenarioType,
+  updateScenarioType,
+  deleteScenarioType,
+  fetchCorrelationFolders,
+  fetchCorrelationFolderAssignments,
+  createCorrelationFolder,
+  updateCorrelationFolder,
+  deleteCorrelationFolder,
+  assignCorrelationRuleFolder,
 } from "./api/correlationRuleApi";
 export { correlationRuleKeys } from "./api/queryKeys";
 export {
@@ -31,6 +52,8 @@ export {
   useSequenceOptions,
   useGroupByFields,
   useScenarioTypes,
+  useCorrelationFolders,
+  useCorrelationFolderAssignments,
 } from "./api/queries";
 export {
   CORRELATION_SEVERITIES,

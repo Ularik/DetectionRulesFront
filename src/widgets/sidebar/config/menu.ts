@@ -1,5 +1,6 @@
 import {
   Bell,
+  BookOpen,
   Cog,
   Crosshair,
   Database,
@@ -96,6 +97,11 @@ export const administrationMenu = {
       label: "Правила подавления",
       href: routes.suppressionRules,
       icon: Filter,
+    },
+    {
+      label: "Справочники",
+      href: routes.references,
+      icon: BookOpen,
     },
     {
       label: "Нормализация",

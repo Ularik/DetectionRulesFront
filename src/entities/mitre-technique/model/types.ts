@@ -33,3 +33,15 @@ export interface MitreSyncResponse {
   skipped: number;
   synced_at: string;
 }
+/** MitreTacticSchema — элемент GET /mitre/tactics (value — mitre_tactic папки корреляции) */
+export interface MitreTactic {
+  value: string;
+  label: string;
+  technique_count: number;
+}
+
+/** MitreTacticsResponseSchema */
+export interface MitreTacticsResponse {
+  items: MitreTactic[];
+  count: number;
+}

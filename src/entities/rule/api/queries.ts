@@ -5,6 +5,8 @@ import {
   fetchDetectionCategories,
   fetchDetectionScopes,
   fetchRule,
+  fetchRuleFolderAssignments,
+  fetchRuleFolders,
   fetchRules,
   fetchSeverityHints,
 } from "./ruleApi";
@@ -58,3 +60,15 @@ export const useDetectionScopes = () => {
     staleTime: Infinity,
   });
 };
+
+export const useRuleFolders = () =>
+  useQuery({
+    queryKey: ruleKeys.folders(),
+    queryFn: fetchRuleFolders,
+  });
+
+export const useRuleFolderAssignments = () =>
+  useQuery({
+    queryKey: ruleKeys.folderAssignments(),
+    queryFn: fetchRuleFolderAssignments,
+  });

@@ -98,9 +98,22 @@ type Props = {
   history?: ReactNode;
   /** Дополнительные действия в футере (например, удаление) */
   actions?: ReactNode;
+  /** Поле «Папка» на вкладке «Основное» (папки — отдельная фича, состояние у виджета) */
+  folderField?: ReactNode;
+  /** После успешного сохранения правила, до перехода (например, перенос в выбранную папку) */
+  onSaved?: (ruleId: string) => Promise<void> | void;
 };
 
-export function RuleForm({ mode, defaultValues, initialTab = "main", meta, history, actions }: Props) {
+export function RuleForm({
+  mode,
+  defaultValues,
+  initialTab = "main",
+  meta,
+  history,
+  actions,
+  folderField,
+  onSaved,
+}: Props) {
   const router = useRouter();
   const isEdit = mode === "edit";
   const tabs = TABS.filter((item) => !item.editOnly || (isEdit && history));
@@ -192,6 +205,7 @@ export function RuleForm({ mode, defaultValues, initialTab = "main", meta, histo
         try {
           if (isEdit) {
             await updateMutation.mutateAsync({ rule_id: payload.rule_id, data: payload });
+            await onSaved?.(payload.rule_id);
             toast.success(`Правило ${payload.rule_id} сохранено`);
             if (andTest) setTab("test");
           } else {
@@ -203,6 +217,7 @@ export function RuleForm({ mode, defaultValues, initialTab = "main", meta, histo
               return;
             }
             await createMutation.mutateAsync(payload);
+            await onSaved?.(payload.rule_id);
             toast.success(`Правило ${payload.rule_id} создано`);
             router.replace(
               andTest ? routes.ruleTest(payload.rule_id) : routes.rule(payload.rule_id),
@@ -406,6 +421,12 @@ export function RuleForm({ mode, defaultValues, initialTab = "main", meta, histo
               </div>
             </Field>
           </div>
+
+          {folderField && (
+            <Field label="Папка" hint="Группировка в списке правил; на срабатывание не влияет">
+              {folderField}
+            </Field>
+          )}
 
           <Field
             label="Описание"

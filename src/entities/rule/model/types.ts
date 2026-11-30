@@ -98,6 +98,8 @@ export interface AllRulesResponse {
 /** GET /rules/enums/detection-categories */
 export interface DetectionCategory {
   category: string;
+  /** Есть в DetectionCategoryCreateSchema; в ответе GET схема не описана */
+  scope?: string;
   name: string;
   description: string;
   default_attack_type: string;
@@ -106,6 +108,20 @@ export interface DetectionCategory {
   default_mitre_ids: string[];
   default_tactics: string[];
   enabled: boolean;
+}
+
+/** DetectionCategoryCreateSchema — POST /rules/enums/detection-categories */
+export interface DetectionCategoryCreate {
+  category: string;
+  scope: string;
+  name: string;
+  description?: string;
+  default_attack_type: string;
+  default_scenario_type?: string | null;
+  default_severity?: SeverityHint;
+  default_mitre_ids?: string[];
+  default_tactics?: string[];
+  enabled?: boolean;
 }
 
 /** GET /rules/enums/detection-scopes */
@@ -132,4 +148,52 @@ export interface MetaType {
   total: number;
   limit: number;
   offset: number;
+}
+
+/** RuleFolderSchema — папка правил обнаружения (плоская, название уникально) */
+export interface RuleFolder {
+  folder_id: string;
+  name: string;
+}
+
+/** RuleFolderListResponseSchema — GET /detection-rule-folders/ */
+export interface RuleFolderListResponse {
+  items: RuleFolder[];
+  count: number;
+}
+
+/** RuleFolderCreateSchema — тело POST/PUT /detection-rule-folders (1–120 символов, повтор — 409) */
+export interface RuleFolderCreate {
+  name: string;
+}
+
+/** RuleFolderResponseSchema */
+export interface RuleFolderResponse {
+  success: boolean;
+  folder: RuleFolder;
+}
+
+/** RuleFolderDeleteResponseSchema */
+export interface RuleFolderDeleteResponse {
+  success: boolean;
+  deleted: string;
+}
+
+/** RuleFolderAssignmentItemSchema */
+export interface RuleFolderAssignment {
+  rule_id: string;
+  folder_id: string | null;
+}
+
+/** RuleFolderAssignmentsResponseSchema — GET /detection-rule-folders/assignments (только правила в папках) */
+export interface RuleFolderAssignmentsResponse {
+  items: RuleFolderAssignment[];
+  count: number;
+}
+
+/** RuleFolderAssignResponseSchema — PUT /detection-rule-folders/rules/{rule_id} */
+export interface RuleFolderAssignResponse {
+  rule_id: string;
+  folder_id: string | null;
+  success: boolean;
 }

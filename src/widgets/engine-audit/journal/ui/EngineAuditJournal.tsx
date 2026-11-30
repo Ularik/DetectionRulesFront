@@ -537,7 +537,9 @@ export function EngineAuditJournal() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[1000px]">
+                {/* Авто-раскладка таблицы игнорирует max-width у <td>: ширины колонок задаются блоками внутри ячеек
+                    (min-w — чтобы колонку не сжало, max-w + truncate — чтобы длинное значение не растянуло соседние) */}
+                <table className="w-full min-w-[1120px]">
                   <thead className="border-b border-line-muted">
                     <tr>
                       <th className="w-11 py-3.5 pr-1 pl-4 text-left">
@@ -612,13 +614,13 @@ export function EngineAuditJournal() {
                               />
                             </td>
                             <td className={cn(cellClass, "whitespace-nowrap tabular-nums")}>{formatAuditTimestamp(item.timestamp)}</td>
-                            <td className={cn(cellClass, "whitespace-nowrap")}>
-                              <span className="inline-flex items-center gap-1.5">
-                                <User className="size-4 text-ink-muted" aria-hidden />
-                                {item.actor ?? "система"}
+                            <td className={cellClass}>
+                              <span className="flex max-w-[180px] min-w-[110px] items-center gap-1.5" title={item.actor ?? undefined}>
+                                <User className="size-4 shrink-0 text-ink-muted" aria-hidden />
+                                <span className="min-w-0 truncate">{item.actor ?? "система"}</span>
                               </span>
                             </td>
-                            <td className={cellClass}>
+                            <td className={cn(cellClass, "whitespace-nowrap")}>
                               {item.role ? (
                                 <span className="rounded-md bg-[#eef2f7] px-2 py-0.5 text-xs font-medium text-[#334155]">{item.role}</span>
                               ) : (
@@ -628,8 +630,11 @@ export function EngineAuditJournal() {
                             <td className={cellClass}>
                               <EngineActionBadge kind={kind} label={getEngineActionLabel(item)} />
                             </td>
-                            <td className={cn(cellClass, "max-w-[140px]")}>{getEngineResourceLabel(item.resource_type)}</td>
-                            <td className={cn(cellClass, "max-w-[160px]")}>
+                            <td className={cellClass}>
+                              <div className="w-[130px] break-words">{getEngineResourceLabel(item.resource_type)}</div>
+                            </td>
+                            <td className={cellClass}>
+                              <div className="w-[170px]">
                               {item.resource_id ? (
                                 href ? (
                                   <Link
@@ -645,8 +650,11 @@ export function EngineAuditJournal() {
                               ) : (
                                 "—"
                               )}
+                              </div>
                             </td>
-                            <td className={cn(cellClass, "max-w-[280px] break-words")}>{describeEngineAudit(item)}</td>
+                            <td className={cellClass}>
+                              <div className="min-w-[220px] max-w-[360px] break-words">{describeEngineAudit(item)}</div>
+                            </td>
                             <td className="py-3 pr-4 text-right">
                               <RowMenu
                                 audit={item}

@@ -10,4 +10,6 @@ export const ruleKeys = {
   severityHints: () => [...ruleKeys.all, "severity-hints"] as const,
   categories: () => [...ruleKeys.all, "detection-categories"] as const,
   scopes: () => [...ruleKeys.all, "detection-scopes"] as const,
+  folders: () => [...ruleKeys.all, "folders"] as const,
+  folderAssignments: () => [...ruleKeys.folders(), "assignments"] as const,
 };

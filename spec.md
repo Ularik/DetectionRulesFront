@@ -174,11 +174,11 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
    │  ├─ ioc/  ioc-detail/  ioc-create/
    │  ├─ incidents/  incident-detail/  incident-modal/  source-ip-incidents/  source-ip-incidents-modal/
 │  ├─ scenarios/  scenario-detail/  events/  event-detail/
-   │  └─ audit/  audit-detail/  mitre/  mitre-detail/
+   │  └─ audit/  audit-detail/  mitre/  mitre-detail/  references/
    ├─ widgets/
    │  ├─ sidebar/
    │  ├─ rules/ (группа: list, details)  correlation-rules/ (группа: list, details)
-   │  ├─ suppression-rules/ (группа: list, details)
+   │  ├─ suppression-rules/ (группа: list, details)  references/ (группа: catalog)
    │  ├─ ioc-list/  ioc-details/  audit-details/  engine-audit/ (группа: journal)  engine-settings/ (группа: editor)
    │  ├─ incidents-table/  incident-details/  scenarios-list/  scenario-details/
    │  ├─ events-table/  event-details/
@@ -190,6 +190,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
    │  ├─ ioc-create/  ioc-mark-viewed/
    │  ├─ incident-change-status/  incidents-filter/  scenarios-filter/
    │  ├─ organization-upsert/  organization-delete/
+   │  ├─ reference/ (группа: attack-type, scenario-type — создание/изменение/удаление; detection-category — создание)
    │  └─ mitre-sync/
    ├─ entities/
    │  ├─ user/  rule/  correlation-rule/  suppression-rule/  ioc/  engine-config/
@@ -316,21 +317,35 @@ Steiger знает только стандартное имя слоя `pages`, 
 | GET    | `/rules/{rule_id}`                              | правило                                   | entities/rule         |
 | GET    | `/rules/enums/severity-hints`                   | справочник severity                       | entities/rule         |
 | GET    | `/rules/enums/detection-categories`             | категории + значения по умолчанию         | entities/rule         |
+| POST   | `/rules/enums/detection-categories`             | добавить категорию (`DetectionCategoryCreateSchema`), ответ движка как есть | features/reference/detection-category |
 | GET    | `/rules/enums/detection-scopes`                 | scope + `default_fields`                  | entities/rule         |
 | POST   | `/rules/admin/test`                             | `{rule, event}` → `{matched, rule_id}`    | features/rule-upsert  |
 | POST   | `/rules/admin/`, `/rules/analyst/`              | создать правило (путь по роли из `useMe`, 400 — id занят) | features/rule-upsert  |
 | PUT    | `/rules/admin/{rule_id}`, `/rules/analyst/{rule_id}` | обновить правило (путь по роли)      | features/rule-upsert  |
 | PATCH  | `/rules/admin/{rule_id}`                        | вкл/выкл (`{enabled}`)                    | features/rule-toggle-status |
 | DELETE | `/rules/admin/{rule_id}`                        | удалить правило                           | features/rule-delete  |
+| GET    | `/detection-rule-folders/`                      | папки правил обнаружения `{items:[{folder_id, name}], count}` (плоские, имя уникально) | entities/rule (`useRuleFolders`) |
+| GET    | `/detection-rule-folders/assignments`           | привязки `{rule_id, folder_id}` (правила без папки не входят) | entities/rule (`useRuleFolderAssignments`) |
+| POST/PUT/DELETE | `/detection-rule-folders/`, `/{folder_id}` | создать `{name}` / переименовать / удалить пустую папку (повтор имени и непустая папка — 409) | features/rule-folder |
+| PUT    | `/detection-rule-folders/rules/{rule_id}`       | положить правило в папку (`{folder_id}`, `null` — убрать) | features/rule-folder (`useAssignRuleFolder`) |
 | GET    | `/correlation-rules/`                          | список правил корреляции                  | entities/correlation-rule |
 | GET    | `/correlation-rules/{id}`                      | правило корреляции                        | entities/correlation-rule |
-| GET    | `/correlation-rules/sequence`                  | справочник шагов последовательности (`[{value,label}]`) | entities/correlation-rule |
+| GET    | `/attack-types/sequence`                       | справочник шагов последовательности (`[{value,label}]`; до 2026-11-27 — `/correlation-rules/sequence`, теперь 404) | entities/correlation-rule |
 | GET    | `/correlation-rules/group-by-fields`           | поля группировки (`{items, count}`)       | entities/correlation-rule |
 | GET    | `/correlation-rules/scenario-types`            | справочник `scenario_type` (`{items:[{value,label}], count}`); в форме — всплывающий `SearchSelect` с поиском, можно ввести своё значение | entities/correlation-rule |
+| POST   | `/correlation-rules/scenario-types`            | добавить тип сценария `{value, label, description}` → `{success, scenario_type}` (201); кнопка «+» у поля «Тип сценария» открывает `ScenarioTypeDialog` (макет `public/images/scenarion-types.jpeg`), созданное значение подставляется в форму | features/correlation-rule/upsert, features/reference/scenario-type |
+| PUT    | `/correlation-rules/scenario-types/{value}`    | изменить `label`/`description` (системные — 403) | features/reference/scenario-type |
+| DELETE | `/correlation-rules/scenario-types/{value}`    | удалить добавленный вручную тип (системные — 403) → `{success, deleted}` | features/reference/scenario-type |
 | POST   | `/correlation-rules/`                          | создать (201, схема ответа не описана)    | features/correlation-rule/upsert |
 | PUT    | `/correlation-rules/{id}`                      | обновить                                  | features/correlation-rule/upsert |
 | POST   | `/correlation-rules/test`                      | `{rule, incidents}` → `{matched, scenario_type, severity, confidence, recommendations}` | features/correlation-rule/upsert |
 | PATCH  | `/correlation-rules/{id}/status`               | вкл/выкл (`{enabled}`)                    | features/correlation-rule/toggle-status |
+| GET    | `/correlation-folders/`                        | папки правил корреляции `{items:[{folder_id, name, mitre_tactic}], count}` | entities/correlation-rule (`useCorrelationFolders`) |
+| GET    | `/correlation-folders/assignments`             | привязки `{correlation_id, folder_id}` (правила без папки не входят); дерево папок, колонка «Папка», поле «Папка» в форме | entities/correlation-rule (`useCorrelationFolderAssignments`) |
+| POST   | `/correlation-folders/`                        | создать папку `{name, mitre_tactic}` (имя уникально внутри тактики, иначе 409) | features/correlation-rule/folder (`CorrelationFolderDialog`) |
+| PUT    | `/correlation-folders/rules/{correlation_id}`  | положить правило в папку (`{folder_id}`, `null` — убрать): «Переместить в папку» / «В папку» в списке и поле «Папка» в форме (после сохранения правила) | features/correlation-rule/folder (`useAssignCorrelationRuleFolder`, `AssignFolderDialog`) |
+| PUT/DELETE | `/correlation-folders/{folder_id}`         | переименовать / сменить тактику; удалить пустую папку (иначе 409) — действия в дереве папок | features/correlation-rule/folder |
+| GET    | `/correlation-folders/{folder_id}/rules`       | id правил в папке — пока не используется  | — |
 | DELETE | `/correlation-rules/{id}`                      | удалить (`{correlation_id, deleted}`)     | features/correlation-rule/delete |
 | GET    | `/supersession-rules/`                         | список правил подавления                  | entities/suppression-rule |
 | GET    | `/supersession-rules/{id}`                     | правило подавления                        | entities/suppression-rule |
@@ -349,9 +364,9 @@ Steiger знает только стандартное имя слоя `pages`, 
 | GET    | `/incidents/{id}/events`                       | события инцидента (page/size)             | entities/incident     |
 | GET    | `/incidents/{id}/artifacts`                    | артефакты (команды, IP, файлы, хэши) из RAW-событий инцидента, без дедупликации; page/size — по событиям | entities/incident (`useIncidentArtifacts`) |
 | PATCH  | `/incidents/{id}/status`                       | статус аналитика (optimistic update)      | features/incident-change-status |
-| GET    | `/scenarios/`                                  | список сценариев                          | entities/scenario     |
-| GET    | `/scenarios/{id}`                              | агрегат сценария                          | entities/scenario     |
-| GET    | `/scenarios/{id}/events`                       | события сценария                          | entities/scenario     |
+| GET    | `/scenarios/`                                  | список сценариев (`ScenarioApiResponse`)  | entities/scenario     |
+| GET    | `/scenarios/{id}`                              | агрегат сценария (`ScenarioAggregateSchema`) | entities/scenario     |
+| GET    | `/scenarios/{id}/events`                       | события сценария (`ScenariosEventsApiResponseSchema`; у событий есть `rule`, `data`, `event_ref`, которых нет в схеме `WazuhEventSchema`) | entities/scenario     |
 | GET    | `/events/`                                     | сырые события Wazuh                       | entities/event        |
 | GET    | `/events/{index_name}/{event_id}`              | событие                                   | entities/event        |
 | GET    | `/organizations/`                              | список организаций                        | entities/organization |
@@ -393,9 +408,13 @@ Steiger знает только стандартное имя слоя `pages`, 
 | GET    | `/audits/correlation-rules/{audit_id}`         | версия правила + `changes: [{field, old, new}]` | entities/audit (`useCorrelationAudit`) |
 | GET    | `/audits/rule/{rule_id}`                       | история изменений правила (`{total, items}` с `author`, limit < 20) | entities/audit (`useRuleAudits`, `AuditTimeline`); вкладка «История» правила (`widgets/rules/details/ui/RuleHistory`) раскрывает запись и показывает изменённые поля: снимок `rule` из `GET /audits/{id}` сравнивается со снимком записи `before_id` (`useRuleAuditVersion`, `diffRuleVersions` из entities/rule) — готового diff, как у корреляции, backend не отдаёт. Фильтра `action` у эндпоинта нет — вкладка грузит всю историю (`useAllRuleAudits`, пачками по 19) и фильтрует по действию и листает на клиенте |
 | GET    | `/mitre/mitre`                                 | техники MITRE ATT&CK                      | entities/mitre-technique |
+| GET    | `/mitre/tactics`                               | тактики `{items:[{value, label, technique_count}], count}` — `mitre_tactic` папок корреляции | entities/mitre-technique (`useMitreTactics`) |
 | GET    | `/mitre/{mitre_id}`                            | техника MITRE (та же схема `MitreTechnique`) | entities/mitre-technique |
 | POST   | `/mitre/sync-mitre`                            | синхронизация MITRE                       | features/mitre-sync   |
-| GET    | `/attack-types/`                               | справочник типов атак                     | entities/attack-type  |
+| GET    | `/attack-types/`                               | справочник типов атак (`AttackApiResponseSchema`: `{items:[{value,label,description,source,scopes,rule_count}], count}`, `source` — `system`/`custom`) | entities/attack-type  |
+| POST   | `/attack-types/`                               | добавить тип атаки `{value, label, description}` (повторный value — 409) | features/reference/attack-type |
+| PUT    | `/attack-types/{value}`                        | изменить `label`/`description` (системные — 403) | features/reference/attack-type |
+| DELETE | `/attack-types/{value}`                        | удалить добавленный вручную тип (системные — 403) | features/reference/attack-type |
 | GET    | `/attack-types/attach-group`                   | инциденты одного `source_ip` + группировка по типам атак (page/size) | entities/attack-type  |
 
 > Все пути в `entities/*/api` начинаются с `/`.
@@ -443,6 +462,7 @@ Steiger знает только стандартное имя слоя `pages`, 
 | `/admin/correlation-rules`, `/new[?copy=<id>]`, `/[correlation_id][?tab=test\|history]` | `views/correlation-rule*` | «Правила корреляции» — отдельный пункт сайдбара (макет `public/images/correlation-rules.jpeg`); как «Правила обнаружения»: таблица в layout → `widgets/correlation-rules/list`, форма (`features/correlation-rule/upsert`, вкладки Основное/Условия/Действия/Тестирование/История) справа; id декодируется в route-файле |
 | `/admin/supers`, `/new[?copy=<id>]`, `/[suppression_id][?tab=test]` | `views/suppression-rule*` | «Правила подавления» (макет `public/images/suppression-rules.jpeg`); как «Правила корреляции»: таблица в `app/(dashboard)/admin/supers/layout.tsx` → `widgets/suppression-rules/list`, форма (`features/suppression-rule/upsert`, вкладки Основное/Условия/Действие/Тестирование) справа; id декодируется в route-файле |
 | `/admin/audit`, `/[id]`                      | `views/audit*`                 | «Аудит: журнал действий» (макет `public/images/audit.jpeg`): `widgets/engine-audit/journal` над `GET /audits/engine`. Ответ без total, поэтому грузим последние N записей («Загружать»: 100–5000) и фильтруем (период, пользователь, действие, тип объекта, поиск), сортируем и листаем на клиенте. Панель справа — «Событие» и «Изменения (до / после)» (diff снимков `before`/`after`). Описание — из `metadata` или собирается по изменённым полям. Подписи действий и типов объектов — `entities/audit/config/engine.ts` (незнакомые значения выводятся как есть). Вкладка «Статистика» — распределения отфильтрованных записей. `/[id]` — старая страница записи аудита правила обнаружения (на неё ведёт история правила) |
+| `/admin/references[?tab=attack-types\|scenario-types\|detection-categories]` | `views/references` | «Справочники» (макет `public/images/attack-types-privilage-categories.jpeg`), пункт админ-меню после «Правил подавления»: `widgets/references/catalog` — вкладки, поиск, сортировка, выбор строк, пагинация на клиенте. Окно value/label/описание — `shared/ui/reference-item-dialog` (его же использует «+» в форме правила корреляции) |
 | `/admin/engine-settings` | `views/engine-settings` | «Настройки движка» (макет `public/images/engine.jpeg`): `widgets/engine-settings/editor` — форма по разделам Correlation / IOC Scoring / Asset Scoring / Decision / Attack Tracker (подписи, подсказки и ограничения min/max — `entities/engine-config/config/fields.ts`, из OpenAPI), справа «Информация о настройках» и «Описание параметров». Кнопки: «Сохранить изменения» (PUT), «Сбросить» (откат несохранённых правок), «Проверить» (validate), «Значения по умолчанию» (reset, с подтверждением), «Обновить из БД» (перезагрузка, заменяет правки). Сущность названа `engine-config`, потому что Steiger требует имена сущностей в единственном числе |
 | `/admin/testRule`                            | `views/test-rule`              | заглушка |
 | `/analyst`, `/viewer`                        | `views/analyst-home`, `views/viewer-home` | заглушки |
@@ -513,15 +533,19 @@ Steiger знает только стандартное имя слоя `pages`, 
    (`group-by-fields` отдаёт `{items, count}`, а не массив — исправлено); список, карточка и мутации свёрстаны по схемам OpenAPI.
    Создание (`/new`, в т. ч. копия) — отдельная страница-конструктор на всю ширину (layout раздела не рисует таблицу),
    редактирование — та же форма в правой панели. Пять блоков: основное → условия (sequence) → параметры (окно, group_by,
-   «Дополнительные параметры» с min_unique_categories) → результат → MITRE. Шаги sequence трёх типов
-   (`model/useConditionCatalog.ts`): Detection Rule = `rule:<rule_id>` (формат из постановки, в OpenAPI не описан),
-   Detection Category и Attack Type — значения без префикса. `mitre_ids` — необязательное поле
+   «Дополнительные параметры» с min_unique_categories) → результат → MITRE. Шаг условия (`model/useConditionCatalog.ts`): добавлять можно только Attack Type
+   (с 2026-11-30 типы Detection Rule `rule:<rule_id>` и Detection Category из выбора убраны; такие шаги старых правил показываются с метками «Detection Rule» / «Detection Category») — Attack Type (тип атаки из `/attack-types/`; если
+   справочники недоступны — значения `/attack-types/sequence`). В тесте шаг `rule:<id>` даёт `detection_rule_ids`, остальные —
+   `attack_type` и `detection_categories`. Папки (`/correlation-folders/`) на шаги sequence не влияют — только группировка: слева от таблицы дерево «Все правила / Без папки / тактика MITRE → папка» (`shared/ui/folder-tree.tsx`, общее с «Правилами обнаружения»; фильтрует таблицу, сворачивается в узкую полосу — состояние в localStorage через `shared/lib/useStoredFlag`; на узких экранах и при открытой панели ниже 2xl — фильтр «Папка»), там же создание, переименование и удаление пустой папки; правило переносится из меню строки, массово кнопкой «В папку» или полем «Папка» в форме (`features/correlation-rule/folder`; перенос — после сохранения правила, `?folder=` в `/new` подставляет папку из дерева, копия берёт папку исходного правила). Кандидаты MITRE из правил обнаружения убраны. `mitre_ids` — необязательное поле
    `CorrelationRuleRequestCreateUpdateSchema` (сверено с OpenAPI 2026-11-25), значения из `/mitre/mitre`.
-   Устаревшие значения старых правил (неизвестный scenario_type, group_by вне справочника, удалённое/отключённое правило
-   обнаружения, отозванная техника) показываются с предупреждением; сохранение блокируют только отозванные техники.
+   Устаревшие значения старых правил (неизвестный scenario_type, group_by вне справочника, отозванная техника)
+   показываются с предупреждением; сохранение блокируют отозванные техники.
    В модели backend нет названия, MITRE, организации и флага «учитывать порядок» из макета — в UI их нет;
    «Название» в таблице — `description`, 4-й счётчик вместо «С предупреждениями» — правила с высокой и критической критичностью.
    Вкладка «Тестирование» — `POST /correlation-rules/test`; «История» — `/audits/correlation-rules/*` (фильтр по действию, раскрытая запись показывает изменённые поля). Ручки истории под авторизацией — свёрстаны по OpenAPI. Контролы форм-панелей — `shared/ui/form/controls.tsx`.
+   **Папки правил обнаружения** (`/detection-rule-folders/`, OpenAPI 2026-11-27): плоские, только `name`. Раздел «Правила
+   обнаружения» использует то же дерево `shared/ui/folder-tree` (плоским списком), колонку «Папка», «В папку» / «Переместить в
+   папку», поле «Папка» в форме (`features/rule-folder`, перенос после сохранения, `?folder=` в `/admin/rules/new`).
 3. **«Правила подавления» (сверено с OpenAPI 2026-11-25):** названия и «Тип исключения» на backend нет — «Название» = `description`, «Описание / Причина» = `reason`, тип выводится из заполненных условий match (`getExclusionType`). Счётчика «Сработавших», фильтра по организации и вкладки «История» из макета нет (нет данных и ручки аудита); 4-й счётчик — активные правила с `suppressed`. `created_at`/`updated_at` backend отдаёт `null`. PUT не меняет `severity`, `action.attack_type` и `enabled` — в форме редактирования первые два заблокированы, статус уходит отдельным `PATCH /status`. `POST /test`, `PATCH`, `DELETE` под авторизацией — свёрстаны по OpenAPI. Метаданные match ссылаются на `/reference/attack-types`, такой ручки нет — берём `/attack-types/`.
 4. **Редактирования IoC в UI нет:** `PATCH /ioc/{id}` вызывается без тела и только отмечает IoC просмотренным (`features/ioc-mark-viewed`).
 5. **Env:** `NEXT_BACK_URL` не задана, а `NEXT_API_URL`, `NEXT_IMAGE_URL` и `NEXT_PUBLIC_BACK_API_URL` не используются (раздел 3).
@@ -540,6 +564,7 @@ Steiger знает только стандартное имя слоя `pages`, 
     `?rule_id=` в `GET /rules/` возвращает страницу из одного правила или пустую — `ruleExists` проверяет занятость Rule ID перед созданием.
     `POST`/`PUT`/`DELETE /rules/admin/*` на момент проверки отвечали 500, проверить их ответы не удалось. «С предупреждением» из макета на backend нет — 4-й счётчик показывает critical-правила.
     Операторы условий backend: contains/equals/startswith/endswith (regex из макета не поддерживается); scope у правила один, а не список.
+15. **«Справочники» (сверено с OpenAPI 2026-11-26):** типы атак отдают `description` и `source` — в таблице колонки «Описание» и «Источник» (`AttackTypeSourceBadge`), изменять, удалять и отмечать флажком можно только `custom` (`isAttackTypeEditable`); `scopes` и `rule_count` пока не выводятся. Типы сценариев по-прежнему отдают только `value`/`label`: кнопки показаны у всех строк, системные backend отклоняет (403, тост), а описание при изменении нужно ввести заново (PUT перезаписывает). Колонки «Дата создания» нет ни в одном справочнике — backend её не отдаёт. У категорий обнаружения есть только GET/POST — изменения и удаления нет; GET под авторизацией, поле `scope` в ответе не проверено.
 13. **Период в «Сценариях»:** в макете есть выбор дат, но `GET /scenarios/` не принимает `from_time/to_time` — в UI его нет, пока backend не добавит параметры.
 
 ---

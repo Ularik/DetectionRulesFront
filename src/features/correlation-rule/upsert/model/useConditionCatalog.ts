@@ -8,34 +8,17 @@ import {
 import { useAllRules, useDetectionCategories, type RuleType } from "@/entities/rule";
 import type { SearchSelectOption } from "@/shared/ui/form";
 
-// Три типа условий sequence (постановка «конструктор правила корреляции»):
-//   Detection Rule     → "rule:<rule_id>"
-//   Detection Category → категория детектирования (sql_injection, path_traversal…)
-//   Attack Type        → тип атаки (network_scan…)
+// Шаг sequence добавляется только как Attack Type — тип атаки (network_scan…).
+// Шаги "rule:<rule_id>" (Detection Rule) и категории детектирования (Detection Category) больше не
+// добавляются, но в старых правилах показываются как есть.
 
 export type ConditionKind = "rule" | "category" | "attack_type";
 
-export const CONDITION_KINDS: { value: ConditionKind; label: string; hint: string }[] = [
-  {
-    value: "rule",
-    label: "Detection Rule",
-    hint: "Конкретное правило обнаружения, например WEB-PATH-001",
-  },
-  {
-    value: "category",
-    label: "Detection Category",
-    hint: "Вид обнаружения независимо от конкретного правила: sql_injection, xss…",
-  },
-  {
-    value: "attack_type",
-    label: "Attack Type",
-    hint: "Тип атаки инцидента, в том числе вне конкретного правила обнаружения",
-  },
-];
-
-export const CONDITION_KIND_LABELS = Object.fromEntries(
-  CONDITION_KINDS.map((item) => [item.value, item.label]),
-) as Record<ConditionKind, string>;
+export const CONDITION_KIND_LABELS: Record<ConditionKind, string> = {
+  rule: "Detection Rule",
+  category: "Detection Category",
+  attack_type: "Attack Type",
+};
 
 export interface ConditionInfo {
   kind: ConditionKind;
@@ -63,16 +46,6 @@ export function useConditionCatalog() {
     const attackTypes = attackTypesQuery.data?.items ?? [];
     const attackByValue = new Map(attackTypes.map((item) => [item.value, item]));
     const sequenceValues = new Set((sequenceQuery.data ?? []).map((item) => item.value));
-
-    const ruleOptions: SearchSelectOption[] = [...rules]
-      .sort((a, b) => a.rule_id.localeCompare(b.rule_id))
-      .map((rule) => ({
-        value: rule.rule_id,
-        label: rule.rule_id,
-        description: rule.description ?? undefined,
-        hint: rule.enabled ? undefined : "отключено",
-        keywords: [rule.description, rule.category, rule.attack_type].filter(Boolean).join(" "),
-      }));
 
     // Если справочник категорий недоступен — категории берутся из значений /sequence, которых нет среди типов атак
     const categoryOptions: SearchSelectOption[] = categories.length
@@ -134,7 +107,7 @@ export function useConditionCatalog() {
       };
     };
 
-    return { rulesById, ruleOptions, categoryOptions, attackOptions, describe, isPending };
+    return { rulesById, categoryOptions, attackOptions, describe, isPending };
   }, [
     rulesQuery.data,
     rulesQuery.isPending,

@@ -3,9 +3,15 @@ import { RuleCreatePage } from "@/views/rule-create";
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ copy?: string | string[] }>;
+  searchParams: Promise<{ copy?: string | string[]; folder?: string | string[] }>;
 }) {
-  const { copy } = await searchParams;
-  // ?copy=<rule_id> — «Копировать»: форма открывается с копией правила
-  return <RuleCreatePage copyFrom={typeof copy === "string" ? copy : undefined} />;
+  const { copy, folder } = await searchParams;
+  // ?copy=<rule_id> — «Копировать»: форма открывается с копией правила;
+  // ?folder=<folder_id> — правило создаётся в папке, выбранной в дереве
+  return (
+    <RuleCreatePage
+      copyFrom={typeof copy === "string" ? copy : undefined}
+      folderId={typeof folder === "string" ? folder : undefined}
+    />
+  );
 }

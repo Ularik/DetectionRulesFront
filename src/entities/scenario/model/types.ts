@@ -10,9 +10,11 @@ export interface ScenarioEventsParams {
 }
 
 
+// ScenariosEventsApiResponseSchema — ответ GET /scenarios/{id}/events
 export interface ScenarioEvents {
-  organization_id: string;
-  scenario_type: string;
+  scenario_id?: string | null;
+  organization_id?: string | null;
+  scenario_type?: string | null;
   incident_ids: string[];
   items: WazuhEvent[];
   total: number;
@@ -80,7 +82,7 @@ export interface ScenarioQueryParams {
   size?: number; // по умолчанию: 20
 }
 
-// --- Основная сущность сценария ---
+// --- Основная сущность сценария (SecurityScenario в OpenAPI) ---
 export interface SecurityScenario {
   scenario_id?: string | null;
   scenario_type?: string | null;
@@ -115,7 +117,7 @@ export interface ScenarioApiResponse {
 }
 
 
-// 2. Вложенный объект ссылок
+// LinksSchema
 export interface LinksSchema {
   /** Ссылка на сырые события */
   raw_events?: string | null;
@@ -123,7 +125,7 @@ export interface LinksSchema {
   incidents: string[];
 }
 
-// 3. Детальная схема сценария (ScenarioDetailSchema)
+// ScenarioDetailSchema
 export interface ScenarioDetailType {
   scenario_id: string;
   scenario_key?: string | null;
@@ -183,7 +185,7 @@ export interface ScenarioDetailType {
   blacklist_sources: string[];
 }
 
-// 5. Итоговая агрегирующая схема (ScenarioAggregateSchema)
+// ScenarioAggregateSchema — ответ GET /scenarios/{id}
 export interface ScenarioAggregateSchema {
   /** Детальная информация о сценарии */
   scenario: ScenarioDetailType;

@@ -1,5 +1,6 @@
 import { axiosApi } from "@/shared/api";
 import type {
+  DetectionCategoryCreate,
   AllRulesResponse,
   DetectionCategory,
   DetectionScope,
@@ -12,6 +13,12 @@ import type {
   RuleTestRequest,
   RuleTestResponse,
   RuleType,
+  RuleFolderAssignmentsResponse,
+  RuleFolderAssignResponse,
+  RuleFolderCreate,
+  RuleFolderDeleteResponse,
+  RuleFolderListResponse,
+  RuleFolderResponse,
 } from "../model/types";
 
 /** GET /rules/ принимает limit строго меньше 20 */
@@ -106,6 +113,12 @@ export const fetchDetectionCategories = async () => {
   return result.data;
 };
 
+/** POST /rules/enums/detection-categories — ответ движка отдаётся как есть (схема пустая) */
+export const createDetectionCategory = async (data: DetectionCategoryCreate) => {
+  const result = await axiosApi.post<unknown>("/rules/enums/detection-categories", data);
+  return result.data;
+};
+
 export const fetchDetectionScopes = async () => {
   const result = await axiosApi.get<DetectionScope[]>(
     "/rules/enums/detection-scopes",
@@ -176,3 +189,43 @@ export const testRule = async (data: RuleTestRequest) => {
   const result = await axiosApi.post<RuleTestResponse>("/rules/admin/test", data);
   return result.data;
 };
+
+/** GET /detection-rule-folders/ — папки правил обнаружения */
+export async function fetchRuleFolders() {
+  const result = await axiosApi.get<RuleFolderListResponse>("/detection-rule-folders/");
+  return result.data.items;
+}
+
+/** GET /detection-rule-folders/assignments — привязки правил к папкам (правила без папки не входят) */
+export async function fetchRuleFolderAssignments() {
+  const result = await axiosApi.get<RuleFolderAssignmentsResponse>("/detection-rule-folders/assignments");
+  return result.data.items;
+}
+
+export async function createRuleFolder(data: RuleFolderCreate) {
+  const result = await axiosApi.post<RuleFolderResponse>("/detection-rule-folders/", data);
+  return result.data;
+}
+
+const ruleFolderPath = (folderId: string) => `/detection-rule-folders/${encodeURIComponent(folderId)}`;
+
+/** PUT /detection-rule-folders/{folder_id} — переименовать */
+export async function updateRuleFolder({ folder_id, data }: { folder_id: string; data: RuleFolderCreate }) {
+  const result = await axiosApi.put<RuleFolderResponse>(ruleFolderPath(folder_id), data);
+  return result.data;
+}
+
+/** DELETE /detection-rule-folders/{folder_id} — только пустую папку, иначе 409 */
+export async function deleteRuleFolder(folderId: string) {
+  const result = await axiosApi.delete<RuleFolderDeleteResponse>(ruleFolderPath(folderId));
+  return result.data;
+}
+
+/** PUT /detection-rule-folders/rules/{rule_id} — положить правило в папку; null убирает из папки */
+export async function assignRuleFolder({ rule_id, folder_id }: { rule_id: string; folder_id: string | null }) {
+  const result = await axiosApi.put<RuleFolderAssignResponse>(
+    `/detection-rule-folders/rules/${encodeURIComponent(rule_id)}`,
+    { folder_id },
+  );
+  return result.data;
+}

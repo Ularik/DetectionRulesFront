@@ -58,7 +58,7 @@ export interface CorrelationRuleDeleteResponse {
   deleted: boolean;
 }
 
-/** SequenceItemSchema — GET /correlation-rules/sequence */
+/** SequenceItemSchema — GET /attack-types/sequence */
 export interface SequenceValueType {
   value: string;
   label: string;
@@ -68,6 +68,31 @@ export interface SequenceValueType {
 export interface ScenarioTypesResponse {
   items: SequenceValueType[];
   count: number | null;
+}
+
+/** ScenarioTypeCreateSchema — тело POST /correlation-rules/scenario-types */
+export interface ScenarioTypeCreate {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/** ScenarioTypeCreateResponseSchema — ответ POST /correlation-rules/scenario-types (201) */
+export interface ScenarioTypeCreateResponse {
+  success: boolean;
+  scenario_type: ScenarioTypeCreate;
+}
+
+/** ScenarioTypeUpdateSchema — PUT /correlation-rules/scenario-types/{value}: меняются только label и description */
+export interface ScenarioTypeUpdate {
+  label: string;
+  description?: string;
+}
+
+/** ScenarioTypeDeleteResponseSchema */
+export interface ScenarioTypeDeleteResponse {
+  success: boolean;
+  deleted: string;
 }
 
 /** CorrelationGroupByFieldsSchema — элемент GET /correlation-rules/group-by-fields */
@@ -116,4 +141,55 @@ export interface CorrelationRuleTestResponse {
   severity: string | null;
   confidence: number | null;
   recommendations: string[];
+}
+
+/** CorrelationFolderSchema — папка правил корреляции, привязана к одной тактике MITRE */
+export interface CorrelationFolder {
+  folder_id: string;
+  name: string;
+  /** value из GET /mitre/tactics */
+  mitre_tactic: string;
+}
+
+/** CorrelationFolderListResponseSchema — GET /correlation-folders/ */
+export interface CorrelationFolderListResponse {
+  items: CorrelationFolder[];
+  count: number;
+}
+
+/** CorrelationFolderCreateSchema — тело POST/PUT /correlation-folders (название уникально внутри тактики, иначе 409) */
+export interface CorrelationFolderCreate {
+  name: string;
+  mitre_tactic: string;
+}
+
+/** CorrelationFolderResponseSchema */
+export interface CorrelationFolderResponse {
+  success: boolean;
+  folder: CorrelationFolder;
+}
+
+/** CorrelationFolderDeleteResponseSchema */
+export interface CorrelationFolderDeleteResponse {
+  success: boolean;
+  deleted: string;
+}
+
+/** CorrelationFolderAssignmentItemSchema */
+export interface CorrelationFolderAssignment {
+  correlation_id: string;
+  folder_id: string | null;
+}
+
+/** CorrelationFolderAssignmentsResponseSchema — GET /correlation-folders/assignments (только правила в папках) */
+export interface CorrelationFolderAssignmentsResponse {
+  items: CorrelationFolderAssignment[];
+  count: number;
+}
+
+/** CorrelationFolderAssignResponseSchema — PUT /correlation-folders/rules/{correlation_id} */
+export interface CorrelationFolderAssignResponse {
+  correlation_id: string;
+  folder_id: string | null;
+  success: boolean;
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { PaginationControl } from "@/shared/ui/pagination";
 import {
@@ -13,10 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/shared/ui/table";
-import {
-  useScenario,
-  useScenarioEvents,
-} from "@/entities/scenario";
+import { useScenario, useScenarioEvents } from "@/entities/scenario";
 import {
   DetailField as Field,
   DetailFieldList as FieldList,
@@ -51,6 +48,22 @@ function eventKey(event: WazuhEvent, index: number) {
     event.id ??
     `${event["@timestamp"] ?? event.timestamp ?? "event"}-${index}`
   );
+}
+
+// Ссылка на карточку события: event_ref (новые ответы) или _elastic_index/_elastic_id
+function eventHref(event: WazuhEvent) {
+  const index = event.event_ref?.index ?? event._elastic_index;
+  const id = event.event_ref?.id ?? event._elastic_id;
+  return index && id ? routes.event(index, id) : null;
+}
+
+function EventUser({ event }: { event: WazuhEvent }) {
+  const from =
+    typeof event.data?.srcuser === "string" ? event.data.srcuser : null;
+  const to =
+    typeof event.data?.dstuser === "string" ? event.data.dstuser : null;
+  if (!from && !to) return <span className="text-gray-400">—</span>;
+  return <span>{from && to ? `${from} → ${to}` : from || to}</span>;
 }
 
 function ScenarioEventsTable({
@@ -116,62 +129,113 @@ function ScenarioEventsTable({
             <TableHeader>
               <TableRow className="bg-gray-50">
                 <TableHead>Время</TableHead>
+                <TableHead>Правило</TableHead>
                 <TableHead>Агент / хост</TableHead>
                 <TableHead>IP хоста</TableHead>
+                <TableHead>Пользователь</TableHead>
                 <TableHead>Декодер</TableHead>
                 <TableHead>Источник журнала</TableHead>
                 <TableHead>Событие</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {events.map((event, index) => (
-                <TableRow key={eventKey(event, index)}>
-                  <TableCell className="whitespace-nowrap">
-                    {formatDate(event["@timestamp"] ?? event.timestamp)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="font-medium text-gray-900">
-                      {event.agent?.name ||
-                        event.host?.name ||
-                        event.host?.hostname ||
-                        "—"}
-                    </div>
-                    {event.agent?.id && (
-                      <div className="mt-1 text-xs text-gray-500">
-                        Агент {event.agent.id}
+              {events.map((event, index) => {
+                const href = eventHref(event);
+                const rule = event.rule;
+                return (
+                  <TableRow key={eventKey(event, index)}>
+                    <TableCell className="whitespace-nowrap">
+                      {href ? (
+                        <Link
+                          href={href}
+                          className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"
+                        >
+                          {formatDate(event["@timestamp"] ?? event.timestamp)}
+                          <ExternalLink aria-hidden className="size-3.5" />
+                        </Link>
+                      ) : (
+                        formatDate(event["@timestamp"] ?? event.timestamp)
+                      )}
+                    </TableCell>
+                    <TableCell className="min-w-56">
+                      {rule?.description ? (
+                        <>
+                          <div className="font-medium text-gray-900">
+                            {rule.description}
+                          </div>
+                          <div className="mt-1 text-xs text-gray-500">
+                            {[
+                              rule.id && `ID ${rule.id}`,
+                              rule.level !== null &&
+                                rule.level !== undefined &&
+                                `уровень ${rule.level}`,
+                              rule.mitre?.id?.length &&
+                                rule.mitre.id.join(", "),
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-gray-400">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium text-gray-900">
+                        {event.agent?.name ||
+                          event.host?.name ||
+                          event.host?.hostname ||
+                          "—"}
                       </div>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {event.host?.ip?.length
-                      ? event.host.ip.join(", ")
-                      : event.agent?.ip || "—"}
-                  </TableCell>
-                  <TableCell>{event.decoder?.name || "—"}</TableCell>
-                  <TableCell>
-                    <div>{event.location || "—"}</div>
-                    {event.predecoder?.program_name && (
-                      <div className="mt-1 text-xs text-gray-500">
-                        {event.predecoder.program_name}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="max-w-120">
-                    {event.full_log ? (
-                      <details>
-                        <summary className="max-w-110 cursor-pointer truncate text-sm text-gray-700">
-                          {event.full_log}
-                        </summary>
-                        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-gray-50 p-3 text-xs text-gray-700">
-                          {event.full_log}
-                        </pre>
-                      </details>
-                    ) : (
-                      <span className="text-gray-400">Нет текста события</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
+                      {event.agent?.id && (
+                        <div className="mt-1 text-xs text-gray-500">
+                          Агент {event.agent.id}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {event.host?.ip?.length
+                        ? event.host.ip.join(", ")
+                        : event.agent?.ip || "—"}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <EventUser event={event} />
+                    </TableCell>
+                    <TableCell>
+                      <div>{event.decoder?.name || "—"}</div>
+                      {event.decoder?.ftscomment && (
+                        <div className="mt-1 max-w-56 text-xs text-gray-500">
+                          {event.decoder.ftscomment}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div>{event.location || "—"}</div>
+                      {event.predecoder?.program_name && (
+                        <div className="mt-1 text-xs text-gray-500">
+                          {event.predecoder.program_name}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="max-w-120">
+                      {event.full_log ? (
+                        <details>
+                          <summary className="max-w-110 cursor-pointer truncate text-sm text-gray-700">
+                            {event.full_log}
+                          </summary>
+                          <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap wrap-break-word rounded-md bg-gray-50 p-3 text-xs text-gray-700">
+                            {event.full_log}
+                          </pre>
+                        </details>
+                      ) : (
+                        <span className="text-gray-400">
+                          Нет текста события
+                        </span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -193,7 +257,6 @@ function ScenarioEventsTable({
     </section>
   );
 }
-
 
 function ScenarioContent({
   scenario,

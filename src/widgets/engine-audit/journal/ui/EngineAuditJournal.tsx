@@ -109,6 +109,9 @@ function FilterSelect({
   );
 }
 
+const periodInputClass =
+  "h-9 min-w-0 rounded-lg border border-line px-2 text-sm text-ink outline-none focus:border-brand-light disabled:opacity-50";
+
 function PeriodFilter({ period, onChange }: { period: Period; onChange: (period: Period) => void }) {
   return (
     <Popover>
@@ -141,7 +144,7 @@ function PeriodFilter({ period, onChange }: { period: Period; onChange: (period:
             </button>
           ))}
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-line-muted pt-3">
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2 border-t border-line-muted pt-3">
           <label className="flex flex-col gap-1 text-xs text-ink-muted">
             С
             <input
@@ -149,7 +152,18 @@ function PeriodFilter({ period, onChange }: { period: Period; onChange: (period:
               value={period.from}
               max={period.to || undefined}
               onChange={(event) => onChange({ ...period, preset: "custom", from: event.target.value })}
-              className="h-9 rounded-lg border border-line px-2 text-sm text-ink outline-none focus:border-brand-light"
+              className={periodInputClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            Время
+            <input
+              type="time"
+              value={period.fromTime}
+              disabled={!period.from}
+              title="Без времени — с 00:00"
+              onChange={(event) => onChange({ ...period, preset: "custom", fromTime: event.target.value })}
+              className={periodInputClass}
             />
           </label>
           <label className="flex flex-col gap-1 text-xs text-ink-muted">
@@ -159,10 +173,22 @@ function PeriodFilter({ period, onChange }: { period: Period; onChange: (period:
               value={period.to}
               min={period.from || undefined}
               onChange={(event) => onChange({ ...period, preset: "custom", to: event.target.value })}
-              className="h-9 rounded-lg border border-line px-2 text-sm text-ink outline-none focus:border-brand-light"
+              className={periodInputClass}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-ink-muted">
+            Время
+            <input
+              type="time"
+              value={period.toTime}
+              disabled={!period.to}
+              title="Без времени — по 23:59"
+              onChange={(event) => onChange({ ...period, preset: "custom", toTime: event.target.value })}
+              className={periodInputClass}
             />
           </label>
         </div>
+        <p className="mt-2 text-[11px] text-ink-muted">Без времени — с 00:00 и по 23:59</p>
       </PopoverContent>
     </Popover>
   );

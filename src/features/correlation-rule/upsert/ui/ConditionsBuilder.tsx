@@ -2,16 +2,19 @@
 
 import { useState } from "react";
 import { AlertTriangle, ArrowDown, ArrowUp, Info, Plus, Trash2 } from "lucide-react";
+import { toRuleStep } from "@/entities/correlation-rule";
 import { cn } from "@/shared/lib/utils";
 import { SearchSelect } from "@/shared/ui/form";
 import {
+  CONDITION_KINDS,
   CONDITION_KIND_LABELS,
+  type AddableConditionKind,
   type ConditionCatalog,
   type ConditionKind,
 } from "../model/useConditionCatalog";
 
-// Блок «2. Условия корреляции»: упорядоченный sequence из типов атак (Attack Type).
-// Шаги Detection Rule / Detection Category старых правил только отображаются.
+// Блок «2. Условия корреляции»: упорядоченный sequence из Detection Rule / Attack Type.
+// Шаги Detection Category старых правил только отображаются.
 // Произвольных AND/OR/NOT, вложенных групп и порогов частоты нет — их не поддерживает Matcher.
 
 const KIND_STYLES: Record<ConditionKind, string> = {
@@ -29,8 +32,12 @@ type Props = {
 
 export function ConditionsBuilder({ steps, onChange, catalog, invalid }: Props) {
   const [adding, setAdding] = useState(steps.length === 0);
+  const [kind, setKind] = useState<AddableConditionKind>("rule");
+
+  const options = kind === "rule" ? catalog.ruleOptions : catalog.attackOptions;
+
   const add = (value: string) => {
-    onChange([...steps, value]);
+    onChange([...steps, kind === "rule" ? toRuleStep(value) : value]);
     setAdding(false);
   };
 
@@ -127,17 +134,38 @@ export function ConditionsBuilder({ steps, onChange, catalog, invalid }: Props) 
           data-invalid={(invalid && !steps.length) || undefined}
           className="flex flex-col gap-3 rounded-xl border border-dashed border-[#9cc0e6] bg-surface-muted/60 p-3 data-invalid:border-red-400"
         >
+          <div role="radiogroup" aria-label="Тип условия" className="grid grid-cols-2 gap-1.5">
+            {CONDITION_KINDS.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="radio"
+                aria-checked={kind === item.value}
+                title={item.hint}
+                onClick={() => setKind(item.value)}
+                className={cn(
+                  "min-w-0 truncate rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors",
+                  kind === item.value
+                    ? "border-brand-light bg-white text-brand-light shadow-sm"
+                    : "border-transparent text-ink-muted hover:bg-white hover:text-ink",
+                )}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <p className="text-[11px] text-ink-muted">
-            Тип атаки инцидента, в том числе вне конкретного правила обнаружения
+            {CONDITION_KINDS.find((item) => item.value === kind)?.hint}
           </p>
           <SearchSelect
+            key={kind}
             value=""
             onChange={add}
-            options={catalog.attackOptions}
+            options={options}
             loading={catalog.isPending}
-            placeholder="Выберите тип атаки"
-            searchPlaceholder="Поиск…"
-            ariaLabel="Тип атаки"
+            placeholder={kind === "rule" ? "Выберите правило обнаружения" : "Выберите тип атаки"}
+            searchPlaceholder={kind === "rule" ? "ID или описание правила…" : "Поиск…"}
+            ariaLabel={`Значение условия ${CONDITION_KIND_LABELS[kind]}`}
             invalid={invalid && !steps.length}
           />
           {steps.length > 0 && (

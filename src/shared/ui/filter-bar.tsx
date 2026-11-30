@@ -3,7 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, CircleDashed, Plus, Search, X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
-import { dateInputToIso, formatPeriod, isoToDateInput } from "@/shared/lib/period";
+import {
+  DEFAULT_PERIOD_TIME,
+  dateTimeInputToIso,
+  formatPeriod,
+  isoToDateTimeInput,
+} from "@/shared/lib/period";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Input } from "./input";
 
@@ -222,8 +227,11 @@ export function FilterSearch({
 
 const dateInputClass =
   "w-[7.5rem] bg-transparent text-sm text-ink outline-none [&::-webkit-calendar-picker-indicator]:hidden";
+const timeInputClass =
+  "w-[3.5rem] bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted [&::-webkit-calendar-picker-indicator]:hidden";
 
-// Период «с — по» и кнопка «Найти»; значения — ISO-строки начала и конца дня
+// Период «с — по» (дата и время) и кнопка «Найти»; значения — ISO-строки.
+// Без времени берутся границы суток: начало — 00:00, конец — 23:59.
 export function DateRangeFilter({
   from: fromIso,
   to: toIso,
@@ -233,39 +241,57 @@ export function DateRangeFilter({
   to?: string;
   onSubmit: (range: { from_time?: string; to_time?: string }) => void;
 }) {
-  const [from, setFrom] = useState(isoToDateInput(fromIso));
-  const [to, setTo] = useState(isoToDateInput(toIso));
+  const [from, setFrom] = useState(() => isoToDateTimeInput(fromIso));
+  const [to, setTo] = useState(() => isoToDateTimeInput(toIso));
 
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit({
-          from_time: dateInputToIso(from, "start"),
-          to_time: dateInputToIso(to, "end"),
+          from_time: dateTimeInputToIso(from.date, from.time, "start"),
+          to_time: dateTimeInputToIso(to.date, to.time, "end"),
         });
       }}
       className="flex flex-wrap items-center gap-3"
     >
-      <div className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white px-3 py-2">
         <CalendarDays className="size-4 shrink-0 text-ink" />
         <input
           type="date"
-          value={from}
-          max={to || undefined}
-          onChange={(event) => setFrom(event.target.value)}
-          aria-label="Начало периода"
+          value={from.date}
+          max={to.date || undefined}
+          onChange={(event) => setFrom({ ...from, date: event.target.value })}
+          aria-label="Дата начала периода"
           className={dateInputClass}
+          onClick={(event) => event.currentTarget.showPicker?.()}
+        />
+        <input
+          type="time"
+          value={from.time}
+          onChange={(event) => setFrom({ ...from, time: event.target.value })}
+          aria-label="Время начала периода"
+          title={`Без времени — с ${DEFAULT_PERIOD_TIME.start}`}
+          className={timeInputClass}
           onClick={(event) => event.currentTarget.showPicker?.()}
         />
         <span className="text-sm text-ink-muted">—</span>
         <input
           type="date"
-          value={to}
-          min={from || undefined}
-          onChange={(event) => setTo(event.target.value)}
-          aria-label="Конец периода"
+          value={to.date}
+          min={from.date || undefined}
+          onChange={(event) => setTo({ ...to, date: event.target.value })}
+          aria-label="Дата конца периода"
           className={dateInputClass}
+          onClick={(event) => event.currentTarget.showPicker?.()}
+        />
+        <input
+          type="time"
+          value={to.time}
+          onChange={(event) => setTo({ ...to, time: event.target.value })}
+          aria-label="Время конца периода"
+          title={`Без времени — по ${DEFAULT_PERIOD_TIME.end}`}
+          className={timeInputClass}
           onClick={(event) => event.currentTarget.showPicker?.()}
         />
       </div>

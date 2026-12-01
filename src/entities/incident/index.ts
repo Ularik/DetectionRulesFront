@@ -8,8 +8,14 @@ export type {
   IncidentApiResponse,
   ElasticEventRef,
   ScoreBreakdown,
+  ScoreBreakdownMitre,
+  ScoreBreakdownVolume,
+  ScoreBreakdownDetectionRule,
+  ScoreBreakdownBehavior,
+  ScoreBreakdownOther,
   MitreInfo,
   IncidentLinks,
+  RelatedScenario,
   Incident,
   IncidentSchema,
 } from "./model/types";
@@ -18,7 +24,10 @@ export type {
   IncidentArtifact,
   IncidentArtifactEvent,
   IncidentArtifactsResponse,
+  IncidentArtifactValue,
+  IncidentNormalizedArtifact,
 } from "./model/artifactsTypes";
+export { formatIncidentValue } from "./lib/formatValue";
 export {
   fetchIncidents,
   fetchDailyIncidentCount,

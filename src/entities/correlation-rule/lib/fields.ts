@@ -4,6 +4,7 @@ import { formatWindow } from "./window";
 
 /** Подписи полей правила корреляции — для истории изменений */
 export const CORRELATION_FIELD_LABELS: Record<string, string> = {
+  name: "Название",
   enabled: "Статус",
   scenario_type: "Тип сценария",
   description: "Описание",

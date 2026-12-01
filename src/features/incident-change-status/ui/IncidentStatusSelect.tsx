@@ -32,7 +32,7 @@ export function IncidentStatusSelect({
         Статус аналитика
       </label>
       <Select
-        value={incident.analyst_status}
+        value={incident.analyst_status ?? undefined}
         disabled={updateStatus.isPending}
         onValueChange={(value) => {
           if (!isAnalystStatus(value) || value === incident.analyst_status) {

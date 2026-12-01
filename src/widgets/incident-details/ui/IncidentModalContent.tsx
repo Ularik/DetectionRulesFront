@@ -1,14 +1,23 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { ChevronDown, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/shared/lib/utils";
+import { routes } from "@/shared/config";
 import {
   INCIDENT_STATUS_LABELS,
+  formatIncidentValue,
   type Incident,
   type IncidentSchema,
+  type RelatedScenario,
+  type ScoreBreakdown,
 } from "@/entities/incident";
+import {
+  SCENARIO_SEVERITY_STYLES,
+  SCENARIO_STATUS_LABELS,
+} from "@/entities/scenario";
 import { IncidentStatusMenu } from "@/features/incident-change-status";
 import { IncidentArtifacts } from "./IncidentArtifacts";
 import { MitreTechniqueLink } from "./MitreTechniqueLink";
@@ -180,15 +189,15 @@ function Score({ value }: { value: number | null | undefined }) {
   );
 }
 
-function VerdictPill({ decision }: { decision: string }) {
-  const malicious = decision.trim().toLowerCase() === "malicious";
+function VerdictPill({ decision }: { decision: string | null }) {
+  const malicious = decision?.trim().toLowerCase() === "malicious";
   return (
     <Pill
       className={
         malicious ? "bg-red-100 text-red-700" : "bg-gray-100 text-gray-700"
       }
     >
-      {decision.trim() || "—"}
+      {decision?.trim() || "—"}
     </Pill>
   );
 }
@@ -247,6 +256,86 @@ function hostActivity(incident: Incident) {
   ] as const;
 }
 
+// score_breakdown приходит в одном из вариантов (см. ScoreBreakdown*) — метод определяем по характерному полю
+function scoreMethod(breakdown: ScoreBreakdown) {
+  if ("mitre" in breakdown) return "Техника MITRE ATT&CK";
+  if ("volume" in breakdown) return "Объём событий за окно";
+  if ("detection_confidences" in breakdown) return "Правила обнаружения";
+  if ("attack_type" in breakdown) return "Поведенческая оценка";
+  return "Другой формат";
+}
+
+function toRowValue(value: unknown): Value | Value[] {
+  if (Array.isArray(value)) return value.map((item) => formatIncidentValue(item));
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return value;
+  }
+  return formatIncidentValue(value);
+}
+
+/** Факторы расчёта в порядке ответа: base первым, final выводится отдельно; пустые не показываем */
+function scoreFactors(breakdown: ScoreBreakdown) {
+  return Object.entries(breakdown)
+    .filter(([key]) => key !== "final")
+    .map(([key, value]) => [key, toRowValue(value)] as const)
+    .filter(([key, value]) => key === "base" || !isEmpty(value));
+}
+
+function formatExtra(extra: Incident["extra"] | null | undefined) {
+  if (!extra || Object.keys(extra).length === 0) return null;
+  return JSON.stringify(extra, null, 2);
+}
+
+function RelatedScenarioItem({ scenario }: { scenario: RelatedScenario }) {
+  const severityClass =
+    SCENARIO_SEVERITY_STYLES[
+      scenario.severity as keyof typeof SCENARIO_SEVERITY_STYLES
+    ] ?? "bg-gray-100 text-gray-700";
+
+  return (
+    <li className="flex flex-col gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href={routes.scenario(scenario.scenario_id)}
+          className="font-mono text-[13px] font-medium text-[#0965c5] hover:underline"
+        >
+          {scenario.scenario_id}
+        </Link>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Pill className={cn("py-0.5", severityClass)}>{scenario.severity}</Pill>
+          <span className="font-mono text-xs font-semibold text-gray-900">
+            {scenario.scenario_score} / 100
+          </span>
+        </div>
+      </div>
+      {scenario.summary && (
+        <p className="text-[13px] wrap-break-word text-gray-700">
+          {scenario.summary}
+        </p>
+      )}
+      <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
+        <span>{scenario.scenario_type}</span>
+        <span title={SCENARIO_STATUS_LABELS[scenario.status]}>
+          Статус: {scenario.status}
+        </span>
+        <span>
+          Аналитик:{" "}
+          {INCIDENT_STATUS_LABELS[
+            scenario.analyst_status as keyof typeof INCIDENT_STATUS_LABELS
+          ] ?? scenario.analyst_status}
+        </span>
+        <span>Инцидентов: {scenario.incident_count}</span>
+      </p>
+    </li>
+  );
+}
+
 const RAW_FIELDS = [
   "@timestamp",
   "_elastic_index",
@@ -256,8 +345,14 @@ const RAW_FIELDS = [
   "extra",
 ] as const;
 
-export function IncidentModalContent({ data }: { data: IncidentSchema }) {
-  const { incident } = data;
+// incident в IncidentSchema может быть null — родитель передаёт уже проверенный объект
+export function IncidentModalContent({
+  data,
+  incident,
+}: {
+  data: IncidentSchema;
+  incident: Incident;
+}) {
   const targetHost =
     incident.destination_host ??
     incident.destination_hosts[0] ??
@@ -273,7 +368,10 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
   const activity = hostActivity(incident).filter(
     ([, values]) => values.length > 0,
   );
-  const payloadText = incident.payloads.join("\n");
+  const payloads = incident.payloads.map((payload) => formatIncidentValue(payload));
+  const payloadText = payloads.join("\n");
+  const breakdown = incident.score_breakdown;
+  const factors = breakdown ? scoreFactors(breakdown) : [];
 
   const copyId = () => {
     navigator.clipboard.writeText(incident.incident_id).then(
@@ -331,8 +429,10 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
           <div className="flex flex-col gap-2.5 rounded-[10px] border border-gray-200 bg-surface-muted p-3.5">
             <SummaryLine label="Статус">
               <Pill className="bg-[#e6f4ff] text-[#0965c5]">
-                {INCIDENT_STATUS_LABELS[incident.analyst_status] ??
-                  incident.analyst_status}
+                {incident.analyst_status
+                  ? (INCIDENT_STATUS_LABELS[incident.analyst_status] ??
+                    incident.analyst_status)
+                  : "—"}
               </Pill>
             </SummaryLine>
             <SummaryLine label="Оценка в сводке">
@@ -408,7 +508,7 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
               <div className="flex items-center gap-2">
                 <Pill className="bg-red-100 text-red-700">Вердикт</Pill>
                 <span className="text-sm font-bold text-red-700">
-                  {incident.decision.trim() || "—"}
+                  {incident.decision?.trim() || "—"}
                 </span>
               </div>
             </div>
@@ -558,7 +658,9 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
               <Row label="payload_type" value={incident.payload_type} />
               <Row
                 label="payload_indicators"
-                value={incident.payload_indicators}
+                value={incident.payload_indicators.map((item) =>
+                  formatIncidentValue(item),
+                )}
                 mono
               />
               <Row label="urls" value={incident.urls} mono />
@@ -606,6 +708,21 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
             </Rows>
           </Card>
 
+          <Card title="Связанные сценарии">
+            {data.related_scenarios?.length ? (
+              <ul className="flex flex-col gap-2">
+                {data.related_scenarios.map((scenario) => (
+                  <RelatedScenarioItem
+                    key={scenario.scenario_id}
+                    scenario={scenario}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-gray-700">Связанных сценариев нет</p>
+            )}
+          </Card>
+
           <Card title="IOC">
             {data.ioc_matches?.length ? (
               <ul className="flex flex-col gap-1 font-mono text-[13px] text-gray-700">
@@ -639,25 +756,13 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
           <Card title="Расчёт риска">
             <Rows>
               <Row
-                label="mitre"
-                value={incident.score_breakdown?.mitre}
+                label="method"
+                value={breakdown ? scoreMethod(breakdown) : null}
                 empty="Нет данных"
               />
-              <Row
-                label="technique"
-                value={incident.score_breakdown?.technique}
-                empty="Нет данных"
-              />
-              <Row
-                label="base"
-                value={incident.score_breakdown?.base}
-                empty="Нет данных"
-              />
-              <Row
-                label="volume"
-                value={incident.score_breakdown?.volume}
-                empty="Нет данных"
-              />
+              {factors.map(([key, value]) => (
+                <Row key={key} label={key} value={value} empty="Нет данных" />
+              ))}
               <Row
                 label="final"
                 value={siemScore}
@@ -708,15 +813,17 @@ export function IncidentModalContent({ data }: { data: IncidentSchema }) {
                 )}
                 mono
               />
-              <Row label="links" value={data.links?.raw_events} mono />
-              <Row label="extra_data" value={incident.extra} mono />
+              <Row label="links.raw_events" value={data.links?.raw_events} mono />
+              <Row label="links.case" value={data.links?.case} mono />
+              <Row label="links.scenario" value={data.links?.scenario} mono />
+              <Row label="extra" value={formatExtra(incident.extra)} mono />
             </Rows>
           </Card>
         </div>
       </div>
 
       <div className="flex flex-col gap-4">
-        <CollapsibleCard title="Payload" preview={incident.payloads.join(" ")}>
+        <CollapsibleCard title="Payload" preview={payloads.join(" ")}>
           <pre className="overflow-x-auto font-mono text-[13px] wrap-break-word whitespace-pre-wrap text-gray-700">
             {payloadText || "—"}
           </pre>

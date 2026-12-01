@@ -25,7 +25,7 @@ export const useChangeIncidentStatus = () => {
         queryClient.getQueryData<IncidentSchema>(queryKey);
 
       queryClient.setQueryData<IncidentSchema>(queryKey, (current) =>
-        current
+        current?.incident
           ? {
               ...current,
               incident: {

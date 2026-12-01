@@ -23,6 +23,46 @@ function sampleGroupValue(field: string) {
   return `sample-${field}`;
 }
 
+// group_by — ключи группировки движка, а тестовые инциденты должны следовать модели Incident.
+// Скалярные поля Incident заполняются как есть (source_ip: "…")
+const INCIDENT_SCALAR_FIELDS = new Set([
+  "source_ip",
+  "destination_ip",
+  "destination_host",
+  "observer_host",
+  "organization_id",
+  "attack_type",
+  "scenario_type",
+  "campaign_id",
+  "attack_id",
+  "session_key",
+  "asset_id",
+  "asset_hostname",
+  "payload_type",
+]);
+
+// Массивы Incident, у которых нет скалярной пары: source_user → source_users: ["…"]
+const INCIDENT_ARRAY_FIELDS = new Set([
+  "source_ips",
+  "source_users",
+  "source_hosts",
+  "destination_ips",
+  "destination_hosts",
+  "target_users",
+  "target_ports",
+  "computer_names",
+  "process_names",
+  "file_paths",
+  "service_names",
+]);
+
+function toIncidentGroupField(key: string, value: string): [string, unknown] {
+  if (INCIDENT_SCALAR_FIELDS.has(key)) return [key, value];
+  const plural = `${key}s`;
+  if (INCIDENT_ARRAY_FIELDS.has(plural)) return [plural, [value]];
+  return [key, value];
+}
+
 /** Пример инцидентов, на которых правило должно сработать: по одному на шаг последовательности */
 export function buildSampleIncidents(rule: CorrelationRuleRequestCreateUpdateType) {
   const steps = rule.sequence.length ? rule.sequence : ["suspicious_activity"];
@@ -30,7 +70,7 @@ export function buildSampleIncidents(rule: CorrelationRuleRequestCreateUpdateTyp
   const stepMs = Math.min(60_000, (rule.window_seconds * 1000) / (steps.length + 1));
   const base = Date.now() - stepMs * steps.length;
   const groupFields = Object.fromEntries(
-    rule.group_by.map((field) => [field, sampleGroupValue(field)]),
+    rule.group_by.map((field) => toIncidentGroupField(field, sampleGroupValue(field))),
   );
   const incidents: CorrelationTestIncident[] = steps.map((step, index) => {
     const time = new Date(base + stepMs * index).toISOString();

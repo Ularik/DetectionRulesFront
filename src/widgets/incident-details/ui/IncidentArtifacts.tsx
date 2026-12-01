@@ -9,15 +9,17 @@ import { PaginationControl } from "@/shared/ui/pagination";
 import { cn } from "@/shared/lib/utils";
 import { routes } from "@/shared/config";
 import {
+  formatIncidentValue,
   useIncidentArtifacts,
-  type IncidentArtifact,
   type IncidentArtifactEvent,
+  type IncidentArtifactValue,
 } from "@/entities/incident";
 import { MitreTechniqueLink } from "./MitreTechniqueLink";
 
 // Блок «Артефакты» карточки инцидента: GET /incidents/{id}/artifacts.
-// Backend не дедуплицирует артефакты и пагинирует по событиям, поэтому сверху — уникальные
-// значения текущей страницы, ниже — события с их артефактами
+// Сверху — нормализованные артефакты всего инцидента (incident_artifacts, от page/size не зависят),
+// ниже — связанные RAW-события с полным журналом (full_log); пагинация только по событиям.
+// items[].artifacts backend оставил для совместимости — выводим их, только если пришли непустыми
 
 const ARTIFACT_TYPES: Record<string, { label: string; className: string }> = {
   command: { label: "Команда", className: "bg-blue-50 text-blue-700 border-blue-200" },
@@ -29,6 +31,27 @@ const ARTIFACT_TYPES: Record<string, { label: string; className: string }> = {
   url: { label: "URL", className: "bg-indigo-50 text-indigo-700 border-indigo-200" },
   process: { label: "Процесс", className: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
   host: { label: "Хост", className: "bg-teal-50 text-teal-700 border-teal-200" },
+  payload: { label: "Нагрузка", className: "bg-rose-50 text-rose-700 border-rose-200" },
+};
+
+// Нормализованные поля инцидента → подпись (неизвестные выводим как есть)
+const ARTIFACT_FIELDS: Record<string, string> = {
+  source_ips: "IP источника",
+  destination_ips: "IP назначения",
+  source_hosts: "Хост источника",
+  destination_hosts: "Хост назначения",
+  source_users: "Пользователь-источник",
+  destination_users: "Целевой пользователь",
+  users: "Пользователь",
+  process_names: "Имя процесса",
+  process_paths: "Путь процесса",
+  process_command_lines: "Командная строка",
+  file_paths: "Путь файла",
+  file_names: "Имя файла",
+  md5_hashes: "MD5",
+  sha1_hashes: "SHA-1",
+  sha256_hashes: "SHA-256",
+  payloads: "Полезная нагрузка",
 };
 
 const getArtifactType = (type: string) =>
@@ -36,6 +59,9 @@ const getArtifactType = (type: string) =>
     label: type,
     className: "bg-gray-100 text-gray-700 border-gray-200",
   };
+
+const getFieldLabel = (field: string | null) =>
+  field ? (ARTIFACT_FIELDS[field] ?? field) : null;
 
 const MITRE_ID_PATTERN = /^T\d{4}(?:\.\d{3})?$/;
 
@@ -70,64 +96,48 @@ function ArtifactTypeBadge({ type }: { type: string }) {
 
 // Каждый артефакт — в своей рамке, чтобы соседние значения не сливались
 function ArtifactValue({
-  artifact,
-  count,
-  title,
+  type,
+  field,
+  value,
+  showField = false,
 }: {
-  artifact: IncidentArtifact;
-  /** Сколько раз значение встретилось (для списка уникальных) */
-  count?: number;
-  title?: string;
+  type: string;
+  field: string | null;
+  value: IncidentArtifactValue;
+  /** Показать подпись поля под значением (для артефактов инцидента) */
+  showField?: boolean;
 }) {
+  const text = formatIncidentValue(value);
+  const fieldLabel = getFieldLabel(field);
+
   return (
     <div
-      title={title}
+      title={field ? `Поле: ${field}` : undefined}
       className="flex min-w-0 items-start gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[#b9d7f5]"
     >
-      {count !== undefined && (
-        <span className="order-last mt-0.5 shrink-0 rounded-md bg-gray-100 px-1.5 text-xs leading-5 text-gray-600">
-          ×{count}
-        </span>
-      )}
-      <ArtifactTypeBadge type={artifact.type} />
-      <span
-        title={`Поле: ${artifact.field}`}
-        className="min-w-0 flex-1 text-sm break-all text-gray-900"
-      >
-        {artifact.value}
+      <ArtifactTypeBadge type={type} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm break-all text-gray-900">{text || "—"}</span>
+        {showField && fieldLabel && (
+          <span className="text-xs text-gray-500">{fieldLabel}</span>
+        )}
       </span>
-      <CopyButton
-        value={artifact.value}
-        label="Скопировать артефакт"
-        successMessage="Артефакт скопирован"
-        className="shrink-0"
-      />
+      {text && (
+        <CopyButton
+          value={text}
+          label="Скопировать артефакт"
+          successMessage="Артефакт скопирован"
+          className="shrink-0"
+        />
+      )}
     </div>
-  );
-}
-
-/** Уникальные артефакты страницы: тип + значение → сколько раз встретились и в каких полях */
-function summarize(events: IncidentArtifactEvent[]) {
-  const map = new Map<string, IncidentArtifact & { count: number; fields: Set<string> }>();
-  for (const event of events) {
-    for (const artifact of event.artifacts) {
-      const key = `${artifact.type}\u0000${artifact.value}`;
-      const entry = map.get(key);
-      if (entry) {
-        entry.count += 1;
-        entry.fields.add(artifact.field);
-      } else {
-        map.set(key, { ...artifact, count: 1, fields: new Set([artifact.field]) });
-      }
-    }
-  }
-  return [...map.values()].sort(
-    (a, b) => a.type.localeCompare(b.type) || b.count - a.count || a.value.localeCompare(b.value),
   );
 }
 
 function ArtifactEventRow({ event }: { event: IncidentArtifactEvent }) {
   const eventHref = event.event_ref ? routes.event(event.event_ref.index, event.event_ref.id) : null;
+  // Устаревшее поле: backend больше его не заполняет, но может прислать у старых данных
+  const legacyArtifacts = event.artifacts ?? [];
 
   return (
     <article className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
@@ -176,14 +186,38 @@ function ArtifactEventRow({ event }: { event: IncidentArtifactEvent }) {
         </div>
       </div>
 
-      {event.artifacts.length ? (
+      {legacyArtifacts.length > 0 && (
         <div className="flex flex-col gap-1.5 rounded-lg bg-surface-muted p-2">
-          {event.artifacts.map((artifact, index) => (
-            <ArtifactValue key={`${artifact.field}-${index}`} artifact={artifact} />
+          {legacyArtifacts.map((artifact, index) => (
+            <ArtifactValue
+              key={`${artifact.field ?? artifact.type}-${index}`}
+              type={artifact.type}
+              field={artifact.field}
+              value={artifact.value}
+            />
           ))}
         </div>
+      )}
+
+      {event.full_log ? (
+        <details className="rounded-lg bg-surface-muted p-2">
+          <summary className="cursor-pointer text-xs font-medium text-gray-600">
+            Полный журнал
+          </summary>
+          <div className="mt-2 flex items-start gap-2">
+            <pre className="max-h-64 min-w-0 flex-1 overflow-auto rounded-md bg-white p-3 text-xs whitespace-pre-wrap wrap-break-word text-gray-700">
+              {event.full_log}
+            </pre>
+            <CopyButton
+              value={event.full_log}
+              label="Скопировать журнал"
+              successMessage="Журнал скопирован"
+              className="shrink-0"
+            />
+          </div>
+        </details>
       ) : (
-        <p className="text-xs text-gray-500">Артефакты не извлечены</p>
+        <p className="text-xs text-gray-500">Исходный журнал недоступен</p>
       )}
     </article>
   );
@@ -204,9 +238,9 @@ export function IncidentArtifacts({
     size,
   });
 
+  const artifacts = data?.incident_artifacts ?? [];
   const events = data?.items ?? [];
-  const unique = summarize(events);
-  const artifactsOnPage = events.reduce((sum, event) => sum + event.artifacts.length, 0);
+  const artifactCount = data?.incident_artifact_count ?? artifacts.length;
 
   return (
     <section
@@ -219,7 +253,7 @@ export function IncidentArtifacts({
         </h2>
         {data && (
           <p className="text-xs text-gray-500">
-            {artifactsOnPage} артефактов в {events.length} из {data.total} событий
+            {artifactCount} артефактов · {data.total} событий
           </p>
         )}
       </div>
@@ -237,9 +271,9 @@ export function IncidentArtifacts({
             Повторить попытку
           </Button>
         </div>
-      ) : events.length === 0 ? (
+      ) : artifacts.length === 0 && events.length === 0 ? (
         <p className="py-6 text-center text-sm text-gray-500">
-          В связанных событиях артефакты не найдены.
+          Артефакты и связанные события не найдены.
         </p>
       ) : (
         <>
@@ -250,42 +284,51 @@ export function IncidentArtifacts({
             </p>
           )}
 
-          {unique.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <h3 className="text-xs font-semibold text-gray-500">
-                Уникальные значения на странице ({unique.length})
-              </h3>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold text-gray-500">
+              Артефакты инцидента ({artifacts.length})
+            </h3>
+            {artifacts.length > 0 ? (
               <ul className="flex flex-col gap-1.5">
-                {unique.map((artifact) => (
-                  <li key={`${artifact.type}-${artifact.value}`}>
+                {artifacts.map((artifact, index) => (
+                  <li key={`${artifact.type}-${artifact.field}-${formatIncidentValue(artifact.value)}-${index}`}>
                     <ArtifactValue
-                      artifact={artifact}
-                      count={artifact.count}
-                      title={`Поля: ${[...artifact.fields].join(", ")}`}
+                      type={artifact.type}
+                      field={artifact.field}
+                      value={artifact.value}
+                      showField
                     />
                   </li>
                 ))}
               </ul>
+            ) : (
+              <p className="text-xs text-gray-500">Артефакты не извлечены</p>
+            )}
+          </div>
+
+          {events.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-xs font-semibold text-gray-500">Связанные события</h3>
+              {/* В модалке блок стоит в узкой колонке — длинный список прокручивается внутри */}
+              <div
+                className={cn(
+                  "max-h-140 divide-y divide-gray-200 overflow-y-auto pr-1",
+                  isFetching && "opacity-60",
+                )}
+              >
+                {events.map((event, index) => (
+                  <ArtifactEventRow
+                    key={
+                      event.event_ref
+                        ? `${event.event_ref.index}/${event.event_ref.id}`
+                        : `${event.event_id ?? "event"}-${index}`
+                    }
+                    event={event}
+                  />
+                ))}
+              </div>
             </div>
           )}
-
-          <div className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold text-gray-500">По событиям</h3>
-            {/* В модалке блок стоит в узкой колонке — длинный список прокручивается внутри */}
-            <div
-              className={cn(
-                "max-h-140 divide-y divide-gray-200 overflow-y-auto pr-1",
-                isFetching && "opacity-60",
-              )}
-            >
-              {events.map((event, index) => (
-                <ArtifactEventRow
-                  key={event.event_ref ? `${event.event_ref.index}/${event.event_ref.id}` : `${event.event_id}-${index}`}
-                  event={event}
-                />
-              ))}
-            </div>
-          </div>
 
           {/* 5 — минимальный размер страницы в PaginationControl */}
           {data.total > 5 && (

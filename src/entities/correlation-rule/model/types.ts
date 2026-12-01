@@ -6,6 +6,8 @@ export type CorrelationSeverity = "info" | "low" | "medium" | "high" | "critical
 /** CorrelationRuleESSchema — правило в ответах GET/PUT/PATCH */
 export interface CorrelationRuleType {
   correlation_id: string;
+  /** Отображаемое название правила (не correlation_id); у старых правил может отсутствовать */
+  name?: string | null;
   enabled: boolean;
   scenario_type: string;
   description: string | null;
@@ -32,6 +34,8 @@ export interface CorrelationRuleType {
 /** CorrelationRuleRequestCreateUpdateSchema — тело POST/PUT; description, severity, confidence обязательны,
  * sequence и group_by — непустые */
 export interface CorrelationRuleRequestCreateUpdateType {
+  /** Необязательное отображаемое название, до 200 символов */
+  name: string | null;
   enabled: boolean;
   scenario_type: string;
   description: string;

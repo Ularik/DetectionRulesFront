@@ -96,6 +96,7 @@ function matchesSearch(rule: CorrelationRuleType, query: string, folderName?: st
   if (!query) return true;
   return [
     rule.correlation_id,
+    rule.name,
     folderName,
     rule.description,
     rule.scenario_type,
@@ -110,7 +111,8 @@ function sortValue(rule: CorrelationRuleType, key: SortKey): string | number {
     case "id":
       return rule.correlation_id;
     case "description":
-      return rule.description ?? "";
+      // Колонка «Название»: правила без названия сортируются по описанию
+      return rule.name || rule.description || "";
     case "scenario":
       return rule.scenario_type;
     case "severity":
@@ -635,9 +637,25 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
                               {rule.correlation_id}
                             </td>
                             <td className={cn(cellClass, "max-w-[220px]")}>
-                              <span className="line-clamp-3 break-words" title={rule.description ?? undefined}>
-                                {rule.description || "—"}
-                              </span>
+                              {rule.name ? (
+                                <span className="flex flex-col gap-0.5">
+                                  <span className="line-clamp-2 font-medium break-words text-ink" title={rule.name}>
+                                    {rule.name}
+                                  </span>
+                                  {rule.description && (
+                                    <span
+                                      className="line-clamp-2 text-xs break-words text-ink-muted"
+                                      title={rule.description}
+                                    >
+                                      {rule.description}
+                                    </span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="line-clamp-3 break-words" title={rule.description ?? undefined}>
+                                  {rule.description || "—"}
+                                </span>
+                              )}
                             </td>
                             {!compact && (
                               <td className={cn(cellClass, "max-w-[160px]")}>

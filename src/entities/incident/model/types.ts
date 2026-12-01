@@ -91,23 +91,95 @@ export interface ElasticEventRef {
   id: string;
 }
 
-export interface ScoreBreakdown {
-  mitre: string;
-  technique: string;
+// Схема ответа GET /incidents/{id}: IncidentSchema в OpenAPI backend.
+// score_breakdown — один из вариантов расчёта; набор полей зависит от того, чем движок оценил инцидент
+
+export interface ScoreBreakdownBase {
+  /** Базовая оценка */
   base: number;
-  // Есть в макете «Расчёт риска», backend может не отдавать
-  volume?: number;
+  /** Итоговая оценка */
   final: number;
 }
+
+/** Оценка по технике MITRE ATT&CK */
+export interface ScoreBreakdownMitre extends ScoreBreakdownBase {
+  mitre: string;
+  technique: string;
+  /** Надбавка за обращение к чувствительному файлу */
+  sensitive_file?: number | null;
+}
+
+/** Оценка по объёму событий за окно времени */
+export interface ScoreBreakdownVolume extends ScoreBreakdownBase {
+  technique?: string | null;
+  /** Надбавка за объём событий */
+  volume: number;
+  timestamped_events: number;
+  window_seconds: number;
+  max_events_60s: number;
+}
+
+/** Оценка по сработавшим правилам обнаружения */
+export interface ScoreBreakdownDetectionRule extends ScoreBreakdownBase {
+  source: string;
+  severity_hint?: string | null;
+  detection_confidences: number[];
+}
+
+/** Поведенческая оценка по типу атаки и тактикам MITRE */
+export interface ScoreBreakdownBehavior extends ScoreBreakdownBase {
+  source?: string | null;
+  attack_type: string;
+  tactics: string[];
+  behavior_signals?: unknown[];
+  tactic_weight?: number | null;
+  behavior_weight?: number | null;
+  frequency?: number | null;
+  multiple_tactics?: number | null;
+  success?: number | null;
+}
+
+/** Неизвестный (новый у движка) формат: поля отдаются как есть */
+export interface ScoreBreakdownOther {
+  base?: number | null;
+  final?: number | null;
+  [key: string]: unknown;
+}
+
+export type ScoreBreakdown =
+  | ScoreBreakdownMitre
+  | ScoreBreakdownVolume
+  | ScoreBreakdownDetectionRule
+  | ScoreBreakdownBehavior
+  | ScoreBreakdownOther;
 
 export interface MitreInfo {
   ids: string[];
   tactics: string[];
-  techniques: string[];
+  techniques?: string[];
 }
 
 export interface IncidentLinks {
   raw_events: string;
+  case?: string | null;
+  scenario?: string | null;
+}
+
+/**
+ * Краткая карточка сценария в related_scenarios.
+ * В OpenAPI элементы не типизированы (array<any>) — поля сняты с реального ответа
+ */
+export interface RelatedScenario {
+  scenario_id: string;
+  scenario_type: string;
+  severity: string;
+  scenario_score: number;
+  /** Системный статус движка: open / stale / closed */
+  status: string;
+  engine_status: string;
+  analyst_status: string;
+  incident_count: number;
+  summary: string;
 }
 
 // ==========================================
@@ -121,21 +193,21 @@ export interface Incident {
   organization_id: string | null;
   start_time: string | null;
   end_time: string | null;
-  duration_seconds: number;
+  duration_seconds: number | null;
 
   // Классификация и риск
-  attack_type: string;
+  attack_type: string | null;
   mitre_ids: string[];
   tactics: string[];
-  kill_chain: string;
+  kill_chain: string | null;
   attack_id: string | null;
   campaign_id: string | null;
   scenario_ids: string[];
-  risk_score: number;
-  severity: string;
-  decision: string;
-  action: string;
-  priority: number;
+  risk_score: number | null;
+  severity: string | null;
+  decision: string | null;
+  action: string | null;
+  priority: number | null;
   score_breakdown: ScoreBreakdown | null;
 
   // Сетевые параметры и хосты
@@ -151,32 +223,32 @@ export interface Incident {
   target_ports: number[];
   target_users: string[];
 
-  // Обогащение по активам (из спецификации)
-  asset_id?: string | null;
-  asset_hostname?: string | null;
-  asset_type?: string | null;
-  asset_criticality?: string | null;
-  asset_tags?: string[];
+  // Обогащение по активам
+  asset_id: string | null;
+  asset_hostname: string | null;
+  asset_type: string | null;
+  asset_criticality: string | null;
+  asset_tags: string[] | null;
 
   // Метрики и сессия
   event_count: number;
-  micro_incidents: number;
-  unique_sources: number;
-  has_success: boolean;
+  micro_incidents: number | null;
+  unique_sources: number | null;
+  has_success: boolean | null;
   session_key: string | null;
 
   // Источники и логи
   elastic_event_refs: ElasticEventRef[];
-  source_ids?: string[];
+  source_ids: string[] | null;
   log_source_types: string[];
   szi_sources: string[];
   product_names: string[];
   vendor_names: string[];
 
-  // Payload и Web контекст
-  payloads: string[];
+  // Payload и Web контекст (элементы payloads/payload_indicators в схеме не типизированы)
+  payloads: unknown[];
   payload_type: string | null;
-  payload_indicators: string[];
+  payload_indicators: unknown[];
   request_uris: string[];
   urls: string[];
   http_methods: string[];
@@ -197,7 +269,7 @@ export interface Incident {
   recommendations: string[];
 
   // Windows / EDR / Системный контекст
-  event_codes: string[];
+  event_codes: number[];
   winlog_channels: string[];
   computer_names: string[];
   process_names: string[];
@@ -211,12 +283,6 @@ export interface Incident {
   service_names: string[];
   task_names: string[];
 
-  // Контекст файлов и хэши (из спецификации)
-  file_hashes?: string[];
-  md5_hashes?: string[];
-  sha1_hashes?: string[];
-  sha256_hashes?: string[];
-
   // Подавление (Suppression)
   suppressed: boolean;
   suppression_mode: string | null;
@@ -224,17 +290,15 @@ export interface Incident {
   suppression_reason: string | null;
 
   // Аналитика и объяснения
-  explanation: string[] | null;
+  explanation: string[];
   ai_analysis: string | null;
-  extra: string;
-
-  // Встроенные события (опционально по спецификации)
-  events?: string[];
+  /** Произвольные доп. данные движка (например, discovery_max_events_60s) */
+  extra: Record<string, unknown>;
 
   // Служебные поля Elastic / Аналитика
   _elastic_index: string;
   _elastic_id: string;
-  analyst_status: ANALYST_STATUS;
+  analyst_status: ANALYST_STATUS | null;
 }
 
 // ==========================================
@@ -242,9 +306,9 @@ export interface Incident {
 // ==========================================
 
 export interface IncidentSchema {
-  incident: Incident;
+  incident: Incident | null;
   scenario_ids: string[];
-  related_scenarios: string[];
+  related_scenarios: RelatedScenario[];
   raw_event_count: number;
   ioc_match_count: number;
   ioc_matches: string[];

@@ -77,6 +77,7 @@ function RuleMeta({ rule }: { rule: CorrelationRuleType }) {
   const updated = formatDate(rule.updated_at);
   return (
     <div className="flex flex-col gap-0.5 text-xs text-ink-muted">
+      {rule.name && <span className="text-sm font-medium break-words text-ink">{rule.name}</span>}
       <span className="font-mono text-ink">{rule.correlation_id}</span>
       {(created || updated) && (
         <span>

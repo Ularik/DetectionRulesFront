@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { AlertTriangle, ChevronRight, Plus, Save, X } from "lucide-react";
+import { AlertTriangle, ChevronRight, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   CORRELATION_SEVERITIES,
@@ -32,6 +32,7 @@ import {
 } from "@/shared/ui/form";
 import {
   DESCRIPTION_MAX,
+  NAME_MAX,
   formValuesToPayload,
   type CorrelationRuleFormValues,
 } from "../model/formValues";
@@ -44,7 +45,6 @@ import { ConditionsBuilder } from "./ConditionsBuilder";
 import { CorrelationRuleTestPanel } from "./CorrelationRuleTestPanel";
 import { GroupByField } from "./GroupByField";
 import { MitrePicker } from "./MitrePicker";
-import { ScenarioTypeDialog } from "./ScenarioTypeDialog";
 
 // Конструктор правила корреляции: пять последовательных блоков
 // (основное → условия → параметры корреляции → результат → MITRE). Поля — CorrelationRuleRequestCreateUpdateSchema;
@@ -157,7 +157,6 @@ export function CorrelationRuleForm({
   );
 
   const { data: scenarioTypes = [], isPending: isScenarioTypesPending } = useScenarioTypes();
-  const [scenarioDialogOpen, setScenarioDialogOpen] = useState(false);
   const { data: techniques = [] } = useMitreTechniques();
   const catalog = useConditionCatalog();
   const createMutation = useCreateCorrelationRule();
@@ -169,13 +168,13 @@ export function CorrelationRuleForm({
     register,
     handleSubmit,
     getValues,
-    setValue,
     formState: { errors },
   } = useForm<CorrelationRuleFormValues>({ defaultValues });
 
-  const [description, scenarioType, windowAmount, windowUnit, minCategories] = useWatch({
+  const [name, description, scenarioType, windowAmount, windowUnit, minCategories] = useWatch({
     control,
     name: [
+      "name",
       "description",
       "scenario_type",
       "window_amount",
@@ -334,6 +333,22 @@ export function CorrelationRuleForm({
             }
           >
             <Field
+              label="Название"
+              hint="Отображаемое название правила; необязательно"
+              counter={`${name.length} / ${NAME_MAX}`}
+              error={errors.name?.message}
+            >
+              <input
+                {...register("name", {
+                  maxLength: { value: NAME_MAX, message: `Не больше ${NAME_MAX} символов` },
+                })}
+                placeholder="SSH brute force и успешный вход"
+                aria-invalid={Boolean(errors.name) || undefined}
+                className={controlClass}
+              />
+            </Field>
+
+            <Field
               label="Тип сценария"
               required
               hint="Scenario, который формируется при совпадении правила (справочник scenario-types)"
@@ -344,38 +359,17 @@ export function CorrelationRuleForm({
                 name="scenario_type"
                 rules={{ validate: (value) => Boolean(value.trim()) || required("Тип сценария") }}
                 render={({ field }) => (
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <SearchSelect
-                        value={field.value}
-                        onChange={field.onChange}
-                        options={scenarioSelectOptions}
-                        loading={isScenarioTypesPending}
-                        placeholder="Выберите тип сценария"
-                        searchPlaceholder="Поиск сценария…"
-                        ariaLabel="Тип сценария"
-                        invalid={Boolean(errors.scenario_type)}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setScenarioDialogOpen(true)}
-                      title="Добавить тип сценария"
-                      aria-label="Добавить тип сценария"
-                      className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-light/50 bg-white text-brand-light transition-colors hover:bg-[#eef5ff]"
-                    >
-                      <Plus className="size-4" />
-                    </button>
-                  </div>
+                  <SearchSelect
+                    value={field.value}
+                    onChange={field.onChange}
+                    options={scenarioSelectOptions}
+                    loading={isScenarioTypesPending}
+                    placeholder="Выберите тип сценария"
+                    searchPlaceholder="Поиск сценария…"
+                    ariaLabel="Тип сценария"
+                    invalid={Boolean(errors.scenario_type)}
+                  />
                 )}
-              />
-              <ScenarioTypeDialog
-                open={scenarioDialogOpen}
-                onOpenChange={setScenarioDialogOpen}
-                existingValues={scenarioTypes.map((item) => item.value)}
-                onCreated={(value) =>
-                  setValue("scenario_type", value, { shouldDirty: true, shouldValidate: true })
-                }
               />
               {scenarioUnknown && (
                 <Warning>Значения «{scenarioType}» нет в справочнике типов сценариев — выберите актуальное</Warning>

@@ -14,6 +14,7 @@ import {
 import { routes } from "@/shared/config";
 import {
   INCIDENT_SEVERITY_STYLES,
+  formatIncidentValue,
   useIncident,
   useIncidentEvents,
   type Incident,
@@ -71,7 +72,7 @@ function IncidentContent({ incident }: { incident: Incident }) {
     enabled: showEvents,
   });
   const severityClass =
-    INCIDENT_SEVERITY_STYLES[incident.severity.toLowerCase()] ??
+    INCIDENT_SEVERITY_STYLES[(incident.severity ?? "").toLowerCase()] ??
     "border-gray-200 bg-gray-50 text-gray-700";
 
   return (
@@ -202,7 +203,11 @@ function IncidentContent({ incident }: { incident: Incident }) {
             <Field label="Завершение" value={formatDate(incident.end_time)} />
             <Field
               label="Длительность"
-              value={formatDuration(incident.duration_seconds)}
+              value={
+                incident.duration_seconds === null
+                  ? null
+                  : formatDuration(incident.duration_seconds)
+              }
             />
             <Field label="Кампания" value={incident.campaign_id} />
             <Field label="Тип сценария" value={incident.scenario_type} />
@@ -312,7 +317,9 @@ function IncidentContent({ incident }: { incident: Incident }) {
             <FieldList label="HTTP-статусы" values={incident.http_statuses} />
             <FieldList
               label="Индикаторы payload"
-              values={incident.payload_indicators}
+              values={incident.payload_indicators.map((item) =>
+                formatIncidentValue(item),
+              )}
             />
             <Field label="Тип payload" value={incident.payload_type} />
             <FieldList label="User-Agent" values={incident.user_agents} />
@@ -342,8 +349,6 @@ function IncidentContent({ incident }: { incident: Incident }) {
               values={incident.parent_process_command_lines}
             />
             <FieldList label="Файлы" values={incident.file_paths} />
-            <FieldList label="SHA-256" values={incident.sha256_hashes ?? []} />
-            <FieldList label="MD5" values={incident.md5_hashes ?? []} />
             <FieldList label="Ключи реестра" values={incident.registry_keys} />
             <FieldList label="Службы" values={incident.service_names} />
             <FieldList label="Задачи" values={incident.task_names} />
@@ -394,7 +399,9 @@ function IncidentContent({ incident }: { incident: Incident }) {
             <Field
               label="Дополнительные данные"
               value={
-                incident.extra ? JSON.stringify(incident.extra, null, 2) : "—"
+                incident.extra && Object.keys(incident.extra).length
+                  ? JSON.stringify(incident.extra, null, 2)
+                  : "—"
               }
             />
           </dl>
@@ -509,7 +516,7 @@ export function IncidentDetailsBody({
         </div>
       ) : data?.incident ? (
         variant === "modal" ? (
-          <IncidentModalContent data={data} />
+          <IncidentModalContent data={data} incident={data.incident} />
         ) : (
           <IncidentContent incident={data.incident} />
         )

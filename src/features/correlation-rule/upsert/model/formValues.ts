@@ -9,6 +9,7 @@ import {
 
 /** Значения формы: окно — число + единица, числа редактируются строками */
 export interface CorrelationRuleFormValues {
+  name: string;
   enabled: boolean;
   scenario_type: string;
   description: string;
@@ -24,10 +25,12 @@ export interface CorrelationRuleFormValues {
   mitre_ids: string[];
 }
 
+export const NAME_MAX = 200;
 export const DESCRIPTION_MAX = 500;
 export const SCENARIO_TYPE_MAX = 100;
 
 export const correlationRuleFormDefaults: CorrelationRuleFormValues = {
+  name: "",
   enabled: true,
   scenario_type: "",
   description: "",
@@ -46,6 +49,7 @@ export const correlationRuleFormDefaults: CorrelationRuleFormValues = {
 export function correlationRuleToFormValues(rule: CorrelationRuleType): CorrelationRuleFormValues {
   const { amount, unit } = splitWindow(rule.window_seconds);
   return {
+    name: rule.name ?? "",
     enabled: rule.enabled,
     scenario_type: rule.scenario_type,
     description: rule.description ?? "",
@@ -74,6 +78,7 @@ export function formValuesToPayload(
 ): CorrelationRuleRequestCreateUpdateType {
   const minCategories = values.min_unique_categories.trim();
   return {
+    name: values.name.trim() || null,
     enabled: values.enabled,
     scenario_type: values.scenario_type.trim(),
     description: values.description.trim(),

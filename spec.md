@@ -360,9 +360,9 @@ Steiger знает только стандартное имя слоя `pages`, 
 | POST   | `/ioc/`                                        | создать                                   | features/ioc-create   |
 | PATCH  | `/ioc/{id}` (без тела)                         | отметить просмотренным                    | features/ioc-mark-viewed |
 | GET    | `/incidents`                                   | список инцидентов (`IncidentParams`)      | entities/incident     |
-| GET    | `/incidents/{id}`                              | инцидент                                  | entities/incident     |
+| GET    | `/incidents/{id}`                              | инцидент `IncidentSchema` (описан в OpenAPI): `incident` может быть `null`; `incident.score_breakdown` — один из вариантов `ScoreBreakdownMitre/Volume/DetectionRule/Behavior/Other` (набор полей зависит от метода оценки); `related_scenarios[]` — объекты сценариев (в схеме `array<any>`); `links.{raw_events,case,scenario}`; `extra` — объект; многие поля классификации и метрик nullable, `event_codes` — числа | entities/incident     |
 | GET    | `/incidents/{id}/events`                       | события инцидента (page/size)             | entities/incident     |
-| GET    | `/incidents/{id}/artifacts`                    | артефакты (команды, IP, файлы, хэши) из RAW-событий инцидента, без дедупликации; page/size — по событиям | entities/incident (`useIncidentArtifacts`) |
+| GET    | `/incidents/{id}/artifacts`                    | `incident_artifacts[]` (`type`, `field`, `value`) + `incident_artifact_count` — нормализованные артефакты всего инцидента (не зависят от page/size); `items[]` — RAW-события с `full_log`, page/size — по событиям; `items[].artifacts`/`artifact_count` устарели | entities/incident (`useIncidentArtifacts`) |
 | PATCH  | `/incidents/{id}/status`                       | статус аналитика (optimistic update)      | features/incident-change-status |
 | GET    | `/scenarios/`                                  | список сценариев (`ScenarioApiResponse`)  | entities/scenario     |
 | GET    | `/scenarios/{id}`                              | агрегат сценария (`ScenarioAggregateSchema`) | entities/scenario     |

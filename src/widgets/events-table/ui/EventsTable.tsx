@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, FileSearch, SquarePlus } from "lucide-react";
+import { useRef, useState } from "react";
+import { ChevronDown, ChevronRight, FileSearch } from "lucide-react";
 import Link from "next/link";
 import { PaginationControl } from "@/shared/ui/pagination";
 import { PageHeader, pageStackClass } from "@/shared/ui/page-header";
 import { DateRangeFilter, PeriodBadge } from "@/shared/ui/filter-bar";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
+import { sameFilterParams } from "@/shared/lib/period";
 import { routes } from "@/shared/config";
 import {
   getEventDestinationIp,
@@ -82,8 +83,15 @@ export function EventsTable() {
   const [sort, setSort] = useState<{ key: SortKey; direction: "asc" | "desc" } | null>(null);
   const { data, isPending, isFetching, error, refetch } = useEvents({ page, size, ...filters });
   const items = sortEvents(data?.items ?? [], sort);
+  // Текст в поле поиска до Enter: кнопка «Найти» применяет его вместе с периодом
+  const searchDraft = useRef(filters.text ?? "");
 
   const handleFiltersChange = (nextFilters: EventFilterParams) => {
+    // Те же фильтры на первой странице дают тот же ключ запроса — повторное «Найти» перезапрашивает явно
+    if (page === 1 && sameFilterParams(nextFilters, filters)) {
+      refetch();
+      return;
+    }
     setFilters(nextFilters);
     setPage(1);
   };
@@ -100,7 +108,13 @@ export function EventsTable() {
     <section className={pageStackClass}>
       <PageHeader title="Raw data" description="Сырые события, поступающие от источников" />
 
-      <EventsFilter filters={filters} onChange={handleFiltersChange} />
+      <EventsFilter
+        filters={filters}
+        onChange={handleFiltersChange}
+        onSearchDraftChange={(text) => {
+          searchDraft.current = text;
+        }}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PeriodBadge from={filters.from_time} to={filters.to_time} />
@@ -108,9 +122,11 @@ export function EventsTable() {
           from={filters.from_time}
           to={filters.to_time}
           onSubmit={({ from_time, to_time }) => {
-            const next = { ...filters, from_time, to_time };
+            const text = searchDraft.current.trim();
+            const next: EventFilterParams = { ...filters, from_time, to_time, text };
             if (!from_time) delete next.from_time;
             if (!to_time) delete next.to_time;
+            if (!text) delete next.text;
             handleFiltersChange(next);
           }}
         />
@@ -202,7 +218,7 @@ export function EventsTable() {
                               aria-label={`Открыть событие ${event.id ?? ref?.id ?? ""}`}
                               className="flex justify-center text-[#595555] hover:text-brand-light"
                             >
-                              <SquarePlus className="size-[18px]" />
+                              <ChevronRight className="size-[18px]" />
                             </Link>
                           )}
                         </td>

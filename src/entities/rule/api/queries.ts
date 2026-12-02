@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { ListSortParams } from "@/shared/api";
 import type { QueryFiltersType } from "../model/types";
 import {
   fetchAllRules,
@@ -21,11 +22,13 @@ export const useRules = (filters: QueryFiltersType) => {
   });
 };
 
-/** Все правила — для таблицы раздела с фильтрами и счётчиками на клиенте */
-export const useAllRules = () => {
+/** Все правила — для таблицы раздела с фильтрами и счётчиками на клиенте; порядок задаёт backend */
+export const useAllRules = (sort?: ListSortParams) => {
   return useQuery({
-    queryKey: ruleKeys.allList(),
-    queryFn: fetchAllRules,
+    queryKey: ruleKeys.allList(sort),
+    queryFn: () => fetchAllRules(sort),
+    // При смене сортировки таблица показывает прежний порядок, пока грузится новый
+    placeholderData: keepPreviousData,
   });
 };
 

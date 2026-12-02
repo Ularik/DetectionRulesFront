@@ -1,11 +1,11 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { AlertTriangle, ChevronRight, Save, X } from "lucide-react";
+import { ChevronRight, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   CORRELATION_SEVERITIES,
@@ -13,7 +13,6 @@ import {
   CORRELATION_SEVERITY_LABELS,
   WINDOW_UNITS,
   formatWindow,
-  useScenarioTypes,
   windowToSeconds,
   type CorrelationSeverity,
   type WindowUnit,
@@ -24,7 +23,6 @@ import { cn } from "@/shared/lib/utils";
 import {
   ChipsInput,
   Field,
-  SearchSelect,
   SelectBox,
   Toggle,
   controlClass,
@@ -34,6 +32,7 @@ import {
   DESCRIPTION_MAX,
   NAME_MAX,
   formValuesToPayload,
+  formValuesToTestRule,
   type CorrelationRuleFormValues,
 } from "../model/formValues";
 import {
@@ -47,7 +46,8 @@ import { GroupByField } from "./GroupByField";
 import { MitrePicker } from "./MitrePicker";
 
 // Конструктор правила корреляции: пять последовательных блоков
-// (основное → условия → параметры корреляции → результат → MITRE). Поля — CorrelationRuleRequestCreateUpdateSchema;
+// (основное → условия → параметры корреляции → результат → MITRE). Поля — CorrelationRuleRequestCreateUpdateSchema
+// (scenario_type с 2026-12-01 из формы убран);
 // correlation_id выдаёт backend, автор и даты только для просмотра.
 
 export type CorrelationRuleFormTab = "rule" | "test" | "history";
@@ -106,15 +106,6 @@ function Section({
   );
 }
 
-function Warning({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-1.5 text-[11px] text-amber-700">
-      <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
-      {children}
-    </p>
-  );
-}
-
 type Props = {
   mode: "create" | "edit";
   /** page — отдельная страница создания, panel — правая панель раздела */
@@ -156,7 +147,6 @@ export function CorrelationRuleForm({
     tabs.some((item) => item.value === initialTab) ? initialTab : "rule",
   );
 
-  const { data: scenarioTypes = [], isPending: isScenarioTypesPending } = useScenarioTypes();
   const { data: techniques = [] } = useMitreTechniques();
   const catalog = useConditionCatalog();
   const createMutation = useCreateCorrelationRule();
@@ -171,34 +161,17 @@ export function CorrelationRuleForm({
     formState: { errors },
   } = useForm<CorrelationRuleFormValues>({ defaultValues });
 
-  const [name, description, scenarioType, windowAmount, windowUnit, minCategories] = useWatch({
+  const [name, description, windowAmount, windowUnit, minCategories] = useWatch({
     control,
     name: [
       "name",
       "description",
-      "scenario_type",
       "window_amount",
       "window_unit",
       "min_unique_categories",
     ],
   });
 
-  // Значение старого правила, которого нет в справочнике, остаётся видимым — с предупреждением
-  const scenarioSelectOptions = useMemo(
-    () => [
-      ...scenarioTypes,
-      ...(defaultValues.scenario_type &&
-      !scenarioTypes.some((item) => item.value === defaultValues.scenario_type)
-        ? [{ value: defaultValues.scenario_type, label: defaultValues.scenario_type }]
-        : []),
-    ],
-    [scenarioTypes, defaultValues.scenario_type],
-  );
-  const scenarioUnknown =
-    Boolean(scenarioType) &&
-    !isScenarioTypesPending &&
-    scenarioTypes.length > 0 &&
-    !scenarioTypes.some((item) => item.value === scenarioType);
 
   const windowSeconds = isPositiveInt(windowAmount)
     ? windowToSeconds(Number(windowAmount), windowUnit)
@@ -208,12 +181,11 @@ export function CorrelationRuleForm({
 
   const save = handleSubmit(
     async (values) => {
-      const payload = formValuesToPayload(values);
       try {
         const saved =
           isEdit && correlationId
-            ? await updateMutation.mutateAsync({ correlation_id: correlationId, data: payload })
-            : await createMutation.mutateAsync(payload);
+            ? await updateMutation.mutateAsync({ correlation_id: correlationId, data: formValuesToPayload(values) })
+            : await createMutation.mutateAsync(formValuesToPayload(values));
         const savedId = saved?.correlation_id ?? correlationId;
         if (savedId) await onSaved?.(savedId);
         toast.success(
@@ -346,34 +318,6 @@ export function CorrelationRuleForm({
                 aria-invalid={Boolean(errors.name) || undefined}
                 className={controlClass}
               />
-            </Field>
-
-            <Field
-              label="Тип сценария"
-              required
-              hint="Scenario, который формируется при совпадении правила (справочник scenario-types)"
-              error={errors.scenario_type?.message}
-            >
-              <Controller
-                control={control}
-                name="scenario_type"
-                rules={{ validate: (value) => Boolean(value.trim()) || required("Тип сценария") }}
-                render={({ field }) => (
-                  <SearchSelect
-                    value={field.value}
-                    onChange={field.onChange}
-                    options={scenarioSelectOptions}
-                    loading={isScenarioTypesPending}
-                    placeholder="Выберите тип сценария"
-                    searchPlaceholder="Поиск сценария…"
-                    ariaLabel="Тип сценария"
-                    invalid={Boolean(errors.scenario_type)}
-                  />
-                )}
-              />
-              {scenarioUnknown && (
-                <Warning>Значения «{scenarioType}» нет в справочнике типов сценариев — выберите актуальное</Warning>
-              )}
             </Field>
 
             <Field
@@ -613,7 +557,7 @@ export function CorrelationRuleForm({
         {/* Тестирование монтируется при открытии вкладки, чтобы пример брал актуальные значения формы */}
         {tab === "test" && (
           <div className={cn(isPage && "rounded-2xl border border-line bg-white p-5")}>
-            <CorrelationRuleTestPanel getRule={() => formValuesToPayload(getValues())} />
+            <CorrelationRuleTestPanel getRule={() => formValuesToTestRule(getValues())} />
           </div>
         )}
 

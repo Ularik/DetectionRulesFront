@@ -5,7 +5,7 @@ import type {
   SuppressionSeverity,
 } from "../model/types";
 
-// Значения переопределений из GET /supersession-rules/suppression-action-fields
+// Подписи итоговых значений инцидента в результате проверки правила (POST /supersession-rules/test)
 
 export const SUPPRESSION_ACTIONS: { value: SuppressionAction; label: string }[] = [
   { value: "ignore", label: "Игнорировать" },

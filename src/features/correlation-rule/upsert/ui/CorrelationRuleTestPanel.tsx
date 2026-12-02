@@ -7,7 +7,7 @@ import {
   CORRELATION_SEVERITY_LABELS,
   isRuleStep,
   ruleStepId,
-  type CorrelationRuleRequestCreateUpdateType,
+  type CorrelationRuleTestRule,
   type CorrelationSeverity,
   type CorrelationTestIncident,
 } from "@/entities/correlation-rule";
@@ -64,7 +64,7 @@ function toIncidentGroupField(key: string, value: string): [string, unknown] {
 }
 
 /** Пример инцидентов, на которых правило должно сработать: по одному на шаг последовательности */
-export function buildSampleIncidents(rule: CorrelationRuleRequestCreateUpdateType) {
+export function buildSampleIncidents(rule: CorrelationRuleTestRule) {
   const steps = rule.sequence.length ? rule.sequence : ["suspicious_activity"];
   // Шаги укладываются в окно корреляции, не больше минуты между ними
   const stepMs = Math.min(60_000, (rule.window_seconds * 1000) / (steps.length + 1));
@@ -107,7 +107,7 @@ function errorText(error: unknown) {
 export function CorrelationRuleTestPanel({
   getRule,
 }: {
-  getRule: () => CorrelationRuleRequestCreateUpdateType;
+  getRule: () => CorrelationRuleTestRule;
 }) {
   const [incidentsText, setIncidentsText] = useState(() => buildSampleIncidents(getRule()));
   const [parseError, setParseError] = useState<string | null>(null);

@@ -75,6 +75,8 @@ export const routes = {
   event: (indexName: string, eventId: string) =>
     `/admin/events/${encodeURIComponent(indexName)}/${encodeURIComponent(eventId)}`,
   sources: "/admin/sources",
+  wazuhAgents: "/admin/wazuh-agents",
+  wazuhAgent: (agentId: string) => `/admin/wazuh-agents/${encodeURIComponent(agentId)}`,
   sourceNew: "/admin/sources/new",
   source: (sourceId: string) => `/admin/sources/${encodeURIComponent(sourceId)}`,
   sourceEdit: (sourceId: string) =>

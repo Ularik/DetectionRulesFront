@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronDown, SquareMinus } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { cn } from "@/shared/lib/utils";
 import { routes } from "@/shared/config";
@@ -100,7 +100,7 @@ function ScenarioInfoCards({
             aria-label="Свернуть сценарий"
             className="text-[#595555] hover:text-brand-light"
           >
-            <SquareMinus className="size-[18px]" />
+            <ChevronDown className="size-[18px]" />
           </button>
           <h3 className={cardTitleClass}>Основная информация</h3>
         </div>

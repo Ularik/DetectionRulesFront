@@ -17,7 +17,7 @@ export const useSetCorrelationRuleStatus = ({ silent = false }: { silent?: boole
     mutationFn: ({ correlation_id, enabled }: StatusChange) =>
       patchCorrelationRuleStatus({ correlation_id, data: { enabled } }),
     onSuccess: (updatedRule) => {
-      queryClient.setQueryData<CorrelationRuleType[]>(correlationRuleKeys.lists(), (rules) =>
+      queryClient.setQueriesData<CorrelationRuleType[]>({ queryKey: correlationRuleKeys.lists() }, (rules) =>
         rules?.map((rule) =>
           rule.correlation_id === updatedRule.correlation_id ? updatedRule : rule,
         ),

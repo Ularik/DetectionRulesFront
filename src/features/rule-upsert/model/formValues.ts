@@ -20,7 +20,6 @@ export interface RuleFormValues {
   conditions: RuleCondition[];
   category: string;
   attack_type: string;
-  scenario_type: string;
   mitre_ids: string[];
   tactics: string[];
   severity_hint: SeverityHint;
@@ -60,7 +59,6 @@ export const ruleFormDefaults: RuleFormValues = {
   conditions: [],
   category: "",
   attack_type: "",
-  scenario_type: "",
   mitre_ids: [],
   tactics: [],
   severity_hint: "medium",
@@ -73,6 +71,7 @@ export const ruleFormDefaults: RuleFormValues = {
   tags: [],
 };
 
+// Ответ backend может прийти с null/без полей, хотя по схеме они обязательны: select не принимает null
 export function ruleToFormValues(rule: RuleType): RuleFormValues {
   return {
     rule_id: rule.rule_id,
@@ -80,24 +79,28 @@ export function ruleToFormValues(rule: RuleType): RuleFormValues {
     rule_type: rule.rule_type ?? "",
     scope: rule.scope ?? "",
     match_type: rule.match_type ?? "",
-    pattern: rule.pattern,
-    fields: [...rule.fields],
-    case_sensitive: rule.case_sensitive,
-    condition_mode: rule.condition_mode,
-    conditions: rule.conditions.map((condition) => ({ ...condition })),
+    pattern: rule.pattern ?? "",
+    fields: [...(rule.fields ?? [])],
+    case_sensitive: rule.case_sensitive ?? false,
+    condition_mode: rule.condition_mode ?? "all",
+    conditions: (rule.conditions ?? []).map((condition) => ({
+      ...condition,
+      field: condition.field ?? "",
+      operator: condition.operator ?? "contains",
+      value: condition.value ?? "",
+    })),
     category: rule.category ?? "",
     attack_type: rule.attack_type ?? "",
-    scenario_type: rule.scenario_type ?? "",
-    mitre_ids: [...rule.mitre_ids],
-    tactics: [...rule.tactics],
-    severity_hint: rule.severity_hint,
-    confidence: rule.confidence === null ? "" : String(rule.confidence),
+    mitre_ids: [...(rule.mitre_ids ?? [])],
+    tactics: [...(rule.tactics ?? [])],
+    severity_hint: rule.severity_hint ?? "auto",
+    confidence: rule.confidence == null ? "" : String(rule.confidence),
     description: rule.description ?? "",
     explanation_template: rule.explanation_template ?? "",
-    recommendations: rule.recommendations.join("\n"),
+    recommendations: (rule.recommendations ?? []).join("\n"),
     enabled_reason: rule.enabled_reason ?? "",
     false_positive_notes: rule.false_positive_notes ?? "",
-    tags: [...rule.tags],
+    tags: [...(rule.tags ?? [])],
   };
 }
 
@@ -136,7 +139,6 @@ export function formValuesToPayload(values: RuleFormValues): RuleCreateUpdateTyp
     conditions,
     category: values.category.trim(),
     attack_type: values.attack_type.trim(),
-    scenario_type: orNull(values.scenario_type),
     mitre_ids: values.mitre_ids,
     tactics: values.tactics,
     severity_hint: values.severity_hint,

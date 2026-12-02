@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Plus, Server, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Plus, Server, Trash2 } from "lucide-react";
 import { Button } from "@/shared/ui/button";
 import { SearchInput } from "@/shared/ui/search-input";
 import { PageHeader, pageStackClass } from "@/shared/ui/page-header";
 import { cn } from "@/shared/lib/utils";
+import { DropdownSelect } from "@/shared/ui/dropdown-select";
 import { useOrganizations } from "@/entities/organization";
 import {
   ASSET_CRITICALITIES,
@@ -62,22 +63,17 @@ function FilterSelect({
   children: ReactNode;
 }) {
   return (
-    <label className="flex min-w-[150px] flex-1 flex-col gap-1.5 sm:flex-none">
+    <div className="flex min-w-[150px] flex-1 flex-col gap-1.5 sm:flex-none">
       <span className="text-xs font-semibold text-ink">{label}:</span>
-      <span className="relative">
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="h-11 w-full cursor-pointer appearance-none rounded-xl border border-line bg-white pr-9 pl-3.5 text-sm text-ink outline-none focus:border-brand-light focus:ring-2 focus:ring-brand-light/20 sm:w-[160px]"
-        >
-          {children}
-        </select>
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-muted"
-        />
-      </span>
-    </label>
+      <DropdownSelect
+        value={value}
+        onChange={onChange}
+        ariaLabel={label}
+        className="h-11 w-full rounded-xl border border-line bg-white px-3.5 hover:bg-surface-muted focus-visible:border-brand-light focus-visible:ring-2 focus-visible:ring-brand-light/20 data-[state=open]:border-brand-light sm:w-[160px]"
+      >
+        {children}
+      </DropdownSelect>
+    </div>
   );
 }
 
@@ -485,23 +481,18 @@ export function AssetsList() {
 
               <label className="flex items-center gap-3 text-sm text-ink">
                 На странице:
-                <span className="relative">
-                  <select
-                    value={pageSize}
-                    onChange={(event) => withPageReset(setPageSize)(Number(event.target.value))}
-                    className="h-11 w-20 cursor-pointer appearance-none rounded-xl border border-line bg-white pr-8 pl-3.5 text-sm outline-none focus:border-brand-light"
-                  >
-                    {PAGE_SIZE_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    aria-hidden
-                    className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-ink-muted"
-                  />
-                </span>
+                <DropdownSelect
+                  value={String(pageSize)}
+                  onChange={(value) => withPageReset(setPageSize)(Number(value))}
+                  ariaLabel="Строк на странице"
+                  className="h-11 w-20 rounded-xl border border-line bg-white px-3 hover:bg-surface-muted focus-visible:border-brand-light data-[state=open]:border-brand-light"
+                >
+                  {PAGE_SIZE_OPTIONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </DropdownSelect>
               </label>
             </div>
           )}

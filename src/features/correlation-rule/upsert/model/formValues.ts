@@ -2,6 +2,7 @@ import {
   splitWindow,
   windowToSeconds,
   type CorrelationRuleRequestCreateUpdateType,
+  type CorrelationRuleTestRule,
   type CorrelationRuleType,
   type CorrelationSeverity,
   type WindowUnit,
@@ -11,7 +12,6 @@ import {
 export interface CorrelationRuleFormValues {
   name: string;
   enabled: boolean;
-  scenario_type: string;
   description: string;
   window_amount: string;
   window_unit: WindowUnit;
@@ -27,12 +27,10 @@ export interface CorrelationRuleFormValues {
 
 export const NAME_MAX = 200;
 export const DESCRIPTION_MAX = 500;
-export const SCENARIO_TYPE_MAX = 100;
 
 export const correlationRuleFormDefaults: CorrelationRuleFormValues = {
   name: "",
   enabled: true,
-  scenario_type: "",
   description: "",
   window_amount: "10",
   window_unit: "minutes",
@@ -51,7 +49,6 @@ export function correlationRuleToFormValues(rule: CorrelationRuleType): Correlat
   return {
     name: rule.name ?? "",
     enabled: rule.enabled,
-    scenario_type: rule.scenario_type,
     description: rule.description ?? "",
     window_amount: String(amount),
     window_unit: unit,
@@ -73,6 +70,7 @@ export const correlationRuleToCopyValues = (rule: CorrelationRuleType): Correlat
   enabled: false,
 });
 
+/** Тело POST/PUT /correlation-rules/ — без scenario_type */
 export function formValuesToPayload(
   values: CorrelationRuleFormValues,
 ): CorrelationRuleRequestCreateUpdateType {
@@ -80,7 +78,6 @@ export function formValuesToPayload(
   return {
     name: values.name.trim() || null,
     enabled: values.enabled,
-    scenario_type: values.scenario_type.trim(),
     description: values.description.trim(),
     window_seconds: windowToSeconds(Number(values.window_amount), values.window_unit),
     sequence: values.sequence.map((step) => step.trim()).filter(Boolean),
@@ -96,3 +93,12 @@ export function formValuesToPayload(
     mitre_ids: values.mitre_ids,
   };
 }
+
+/** Заглушка для POST /correlation-rules/test: схема теста всё ещё требует scenario_type,
+ * а в форме правила этого поля больше нет */
+export const TEST_SCENARIO_TYPE_FALLBACK = "correlation_test";
+
+export const formValuesToTestRule = (values: CorrelationRuleFormValues): CorrelationRuleTestRule => ({
+  ...formValuesToPayload(values),
+  scenario_type: TEST_SCENARIO_TYPE_FALLBACK,
+});

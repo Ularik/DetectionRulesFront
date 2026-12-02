@@ -60,7 +60,6 @@ const FIELD_TAB: Partial<Record<keyof RuleFormValues, RuleFormTab>> = {
   fields: "conditions",
   conditions: "conditions",
   match_type: "conditions",
-  scenario_type: "classification",
   tactics: "classification",
   explanation_template: "classification",
   false_positive_notes: "classification",
@@ -181,16 +180,22 @@ export function RuleForm({
   const categoryName = (value: string) =>
     categories.find((item) => item.category === value)?.name ?? value;
 
-  // Выбор категории подставляет её значения по умолчанию в пустые поля
+  // Выбор категории подставляет её значения по умолчанию в пустые поля.
+  // У категории значения могут быть null — их пропускаем, select не принимает null
   const applyCategoryDefaults = (value: string) => {
     const category = categories.find((item) => item.category === value);
     if (!category) return;
     const current = getValues();
-    if (!current.attack_type) setValue("attack_type", category.default_attack_type);
-    if (!current.scenario_type) setValue("scenario_type", category.default_scenario_type);
-    if (!current.mitre_ids.length) setValue("mitre_ids", category.default_mitre_ids);
-    if (!current.tactics.length) setValue("tactics", category.default_tactics);
-    if (!isEdit) setValue("severity_hint", category.default_severity);
+    if (!current.attack_type && category.default_attack_type) {
+      setValue("attack_type", category.default_attack_type);
+    }
+    if (!current.mitre_ids.length && category.default_mitre_ids?.length) {
+      setValue("mitre_ids", category.default_mitre_ids);
+    }
+    if (!current.tactics.length && category.default_tactics?.length) {
+      setValue("tactics", category.default_tactics);
+    }
+    if (!isEdit && category.default_severity) setValue("severity_hint", category.default_severity);
   };
 
   // Выбор scope подставляет поля по умолчанию, если они ещё не заданы
@@ -670,19 +675,6 @@ export function RuleForm({
 
         {/* Классификация */}
         <div className={cn("flex flex-col gap-4", tab !== "classification" && "hidden")}>
-          <Field label="Scenario type">
-            <input
-              {...register("scenario_type")}
-              list="rule-scenario-types"
-              placeholder="web_exploit_attempt"
-              className={controlClass}
-            />
-            <datalist id="rule-scenario-types">
-              {[...new Set(categories.map((item) => item.default_scenario_type))].map((value) => (
-                <option key={value} value={value} />
-              ))}
-            </datalist>
-          </Field>
           <Field label="Тактики">
             <Controller
               control={control}

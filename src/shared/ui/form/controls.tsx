@@ -1,8 +1,9 @@
 "use client";
 
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, Info, X } from "lucide-react";
+import { Info, X } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { DropdownSelect } from "../dropdown-select";
 
 // Контролы правых панелей-форм (макеты «Правила обнаружения», «Правила корреляции»)
 
@@ -66,25 +67,17 @@ export function SelectBox({
   children: ReactNode;
 }) {
   return (
-    <div className="relative">
-      {prefix && (
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">{prefix}</span>
-      )}
-      <select
-        value={value}
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        aria-label={ariaLabel}
-        onChange={(event) => onChange(event.target.value)}
-        className={cn(controlClass, "cursor-pointer appearance-none pr-8", prefix && "pl-7")}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-ink-muted"
-      />
-    </div>
+    <DropdownSelect
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      invalid={invalid}
+      ariaLabel={ariaLabel}
+      leading={prefix && <span className="flex shrink-0 items-center">{prefix}</span>}
+      className={cn(controlClass, "pr-2.5 data-[state=open]:border-brand-light")}
+    >
+      {children}
+    </DropdownSelect>
   );
 }
 

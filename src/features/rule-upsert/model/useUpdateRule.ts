@@ -10,7 +10,9 @@ export function useUpdateRule() {
     mutationFn: ({ rule_id, data }: { rule_id: string; data: RuleCreateUpdateType }) =>
       updateRule({ rule_id, data, role }),
     onSuccess: (updatedRule, { rule_id }) => {
-      queryClient.setQueryData(ruleKeys.detail(rule_id), updatedRule);
+      // Схема ответа PUT не описана: в кэш кладём только правило, затем перечитываем его через GET
+      if (updatedRule?.rule_id === rule_id) queryClient.setQueryData(ruleKeys.detail(rule_id), updatedRule);
+      queryClient.invalidateQueries({ queryKey: ruleKeys.detail(rule_id) });
       queryClient.invalidateQueries({ queryKey: ruleKeys.lists() });
       // Сохранение пишет запись в историю изменений
       queryClient.invalidateQueries({ queryKey: auditKeys.all });

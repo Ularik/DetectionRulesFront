@@ -27,6 +27,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { PaginationControl } from "@/shared/ui/pagination";
+import { ListSortControl } from "@/shared/ui/list-sort-control";
+import { DEFAULT_LIST_SORT, type ListSortBy, type ListSortParams } from "@/shared/api";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { SelectPill } from "@/shared/ui/select-pill";
 import { SearchInput } from "@/shared/ui/search-input";
@@ -67,8 +69,21 @@ const ALL = "";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 type StatusFilter = "" | "enabled" | "disabled";
-type SortKey = "rule_id" | "description" | "scope" | "category" | "severity" | "mitre" | "updated" | "status";
+type SortKey =
+  | "created"
+  | "rule_id"
+  | "description"
+  | "scope"
+  | "category"
+  | "severity"
+  | "mitre"
+  | "updated"
+  | "status";
 type Sort = { key: SortKey; direction: "asc" | "desc" };
+
+// По дате создания и названию сортирует backend; остальные колонки досортировывают его порядок на клиенте
+const SERVER_SORT_BY: Partial<Record<SortKey, ListSortBy>> = { created: "created_at", description: "name" };
+type ClientSortKey = Exclude<SortKey, "created" | "description">;
 
 const SEVERITY_RANK = Object.fromEntries(RULE_SEVERITIES.map((severity, index) => [severity, index]));
 
@@ -96,12 +111,10 @@ function matchesSearch(rule: RuleType, query: string, folderName?: string) {
   ].some((value) => value?.toLowerCase().includes(query));
 }
 
-function sortValue(rule: RuleType, key: SortKey): string | number {
+function sortValue(rule: RuleType, key: ClientSortKey): string | number {
   switch (key) {
     case "rule_id":
       return rule.rule_id;
-    case "description":
-      return rule.description ?? "";
     case "scope":
       return rule.scope ?? "";
     case "category":
@@ -135,7 +148,9 @@ type Props = {
 
 export function RulesList({ selectedId, detail }: Props) {
   const router = useRouter();
-  const { data, isPending, isError, refetch } = useAllRules();
+  const [sort, setSort] = useState<Sort>({ key: "created", direction: "desc" });
+  const [serverSort, setServerSort] = useState<ListSortParams>(DEFAULT_LIST_SORT);
+  const { data, isPending, isError, refetch } = useAllRules(serverSort);
   const { data: scopes = [] } = useDetectionScopes();
   const { data: categories = [] } = useDetectionCategories();
   const setStatus = useSetRuleStatus({ silent: true });
@@ -145,7 +160,6 @@ export function RulesList({ selectedId, detail }: Props) {
   const [categoryFilter, setCategoryFilter] = useState(ALL);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [severityFilter, setSeverityFilter] = useState(ALL);
-  const [sort, setSort] = useState<Sort>({ key: "rule_id", direction: "asc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -220,8 +234,9 @@ export function RulesList({ selectedId, detail }: Props) {
       return true;
     })
     .sort((a, b) => {
-      const left = sortValue(a, sort.key);
-      const right = sortValue(b, sort.key);
+      if (SERVER_SORT_BY[sort.key]) return 0;
+      const left = sortValue(a, sort.key as ClientSortKey);
+      const right = sortValue(b, sort.key as ClientSortKey);
       const result =
         typeof left === "number" && typeof right === "number"
           ? left - right
@@ -252,12 +267,21 @@ export function RulesList({ selectedId, detail }: Props) {
       setPage(1);
     };
 
-  const toggleSort = (key: SortKey) =>
-    setSort((current) =>
-      current.key === key
-        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
-        : { key, direction: "asc" },
-    );
+  const toggleSort = (key: SortKey) => {
+    const next: Sort =
+      sort.key === key
+        ? { key, direction: sort.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: key === "created" ? "desc" : "asc" };
+    setSort(next);
+    const sortBy = SERVER_SORT_BY[key];
+    if (sortBy) setServerSort({ sort_by: sortBy, sort_order: next.direction });
+  };
+
+  // Выбор в «Сортировать по» сбрасывает клиентскую сортировку по колонке
+  const changeServerSort = (next: ListSortParams) => {
+    setServerSort(next);
+    setSort({ key: next.sort_by === "name" ? "description" : "created", direction: next.sort_order });
+  };
 
   const toggleChecked = (ruleId: string) =>
     setChecked((current) => {
@@ -409,6 +433,7 @@ export function RulesList({ selectedId, detail }: Props) {
           onChange={changeFolderFilter}
           folders={treeFolders}
         />
+        <ListSortControl value={serverSort} onChange={changeServerSort} />
       </div>
 
       <div

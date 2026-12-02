@@ -29,6 +29,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { PaginationControl } from "@/shared/ui/pagination";
+import { ListSortControl } from "@/shared/ui/list-sort-control";
+import { DEFAULT_LIST_SORT, type ListSortBy, type ListSortParams } from "@/shared/api";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { SelectPill } from "@/shared/ui/select-pill";
 import { SearchInput } from "@/shared/ui/search-input";
@@ -74,8 +76,12 @@ const ALL = "";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 type StatusFilter = "" | "enabled" | "disabled";
-type SortKey = "id" | "description" | "scenario" | "severity" | "updated" | "status";
+type SortKey = "created" | "id" | "description" | "scenario" | "severity" | "updated" | "status";
 type Sort = { key: SortKey; direction: "asc" | "desc" };
+
+// По дате создания и названию сортирует backend; остальные колонки досортировывают его порядок на клиенте
+const SERVER_SORT_BY: Partial<Record<SortKey, ListSortBy>> = { created: "created_at", description: "name" };
+type ClientSortKey = Exclude<SortKey, "created" | "description">;
 
 const SEVERITY_RANK = Object.fromEntries(CORRELATION_SEVERITIES.map((severity, index) => [severity, index]));
 
@@ -106,15 +112,12 @@ function matchesSearch(rule: CorrelationRuleType, query: string, folderName?: st
   ].some((value) => value?.toLowerCase().includes(query));
 }
 
-function sortValue(rule: CorrelationRuleType, key: SortKey): string | number {
+function sortValue(rule: CorrelationRuleType, key: ClientSortKey): string | number {
   switch (key) {
     case "id":
       return rule.correlation_id;
-    case "description":
-      // Колонка «Название»: правила без названия сортируются по описанию
-      return rule.name || rule.description || "";
     case "scenario":
-      return rule.scenario_type;
+      return rule.scenario_type ?? "";
     case "severity":
       return rule.severity ? SEVERITY_RANK[rule.severity] : -1;
     case "updated":
@@ -142,7 +145,9 @@ type Props = {
 
 export function CorrelationRulesList({ selectedId, detail }: Props) {
   const router = useRouter();
-  const { data: rules = [], isPending, isError, isFetching, refetch } = useCorrelationRules();
+  const [sort, setSort] = useState<Sort>({ key: "created", direction: "desc" });
+  const [serverSort, setServerSort] = useState<ListSortParams>(DEFAULT_LIST_SORT);
+  const { data: rules = [], isPending, isError, isFetching, refetch } = useCorrelationRules(serverSort);
   const foldersQuery = useCorrelationFolders();
   const { data: assignments = [] } = useCorrelationFolderAssignments();
   // Тактики MITRE — группы дерева папок; шаги sequence, совпавшие с тактикой, подписываются её названием
@@ -153,7 +158,6 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [scenarioFilter, setScenarioFilter] = useState(ALL);
   const [severityFilter, setSeverityFilter] = useState(ALL);
-  const [sort, setSort] = useState<Sort>({ key: "id", direction: "asc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -219,7 +223,9 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
   const compact = Boolean(detail);
   const sequenceLabel = (value: string) =>
     tactics.find((item) => item.value === value)?.label ?? value;
-  const scenarioOptions = [...new Set(rules.map((rule) => rule.scenario_type))].filter(Boolean).sort();
+  const scenarioOptions = [
+    ...new Set(rules.map((rule) => rule.scenario_type).filter((value): value is string => Boolean(value))),
+  ].sort();
 
   const query = search.trim().toLowerCase();
   const filtered = rules
@@ -239,8 +245,9 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
       return true;
     })
     .sort((a, b) => {
-      const left = sortValue(a, sort.key);
-      const right = sortValue(b, sort.key);
+      if (SERVER_SORT_BY[sort.key]) return 0;
+      const left = sortValue(a, sort.key as ClientSortKey);
+      const right = sortValue(b, sort.key as ClientSortKey);
       const result =
         typeof left === "number" && typeof right === "number"
           ? left - right
@@ -273,12 +280,21 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
       setPage(1);
     };
 
-  const toggleSort = (key: SortKey) =>
-    setSort((current) =>
-      current.key === key
-        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
-        : { key, direction: "asc" },
-    );
+  const toggleSort = (key: SortKey) => {
+    const next: Sort =
+      sort.key === key
+        ? { key, direction: sort.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: key === "created" ? "desc" : "asc" };
+    setSort(next);
+    const sortBy = SERVER_SORT_BY[key];
+    if (sortBy) setServerSort({ sort_by: sortBy, sort_order: next.direction });
+  };
+
+  // Выбор в «Сортировать по» сбрасывает клиентскую сортировку по колонке
+  const changeServerSort = (next: ListSortParams) => {
+    setServerSort(next);
+    setSort({ key: next.sort_by === "name" ? "description" : "created", direction: next.sort_order });
+  };
 
   const toggleChecked = (ruleId: string) =>
     setChecked((current) => {
@@ -426,6 +442,7 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
           onChange={changeFolderFilter}
           groups={folderGroups}
         />
+        <ListSortControl value={serverSort} onChange={changeServerSort} />
         <button
           type="button"
           onClick={() => refetch()}
@@ -663,7 +680,7 @@ export function CorrelationRulesList({ selectedId, detail }: Props) {
                               </td>
                             )}
                             <td className={cn(cellClass, "max-w-[180px] font-mono text-xs break-words")}>
-                              {rule.scenario_type}
+                              {rule.scenario_type || "—"}
                             </td>
                             {!compact && (
                               <td className={cn(cellClass, "max-w-[260px]")}>

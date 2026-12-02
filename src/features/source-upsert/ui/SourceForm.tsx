@@ -7,6 +7,7 @@ import { ArrowLeft, Check, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { inputClass } from "@/shared/ui/form";
+import { DropdownSelect } from "@/shared/ui/dropdown-select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { cn } from "@/shared/lib/utils";
 import { useAgents, useOrganizations } from "@/entities/organization";
@@ -220,10 +221,11 @@ export function SourceForm({
           </Field>
 
           <Field label="Организация">
-            <select
+            <DropdownSelect
               value={organizationId}
-              onChange={(event) => setOrganizationId(event.target.value)}
-              className={inputClass}
+              onChange={setOrganizationId}
+              ariaLabel="Организация"
+              className={cn(inputClass, "data-[state=open]:border-brand-light")}
               disabled={isOrganizationsLoading}
             >
               <option value="">{isOrganizationsLoading ? "Загрузка..." : "Без организации"}</option>
@@ -233,7 +235,7 @@ export function SourceForm({
                   {organization.name} ({organization.organization_id})
                 </option>
               ))}
-            </select>
+            </DropdownSelect>
           </Field>
 
           <Field label="Описание" className="md:row-span-2">

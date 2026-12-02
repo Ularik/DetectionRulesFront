@@ -12,10 +12,12 @@ import {
 type Props = {
   filters: IncidentFilterParams;
   onChange: (filters: IncidentFilterParams) => void;
+  /** Введённый, но ещё не применённый текст поиска (применяется по Enter или кнопкой «Найти») */
+  onSearchDraftChange?: (text: string) => void;
 };
 
 // Строка поиска, меню «Добавить фильтр» и чипы применённых фильтров
-export function IncidentsFilter({ filters, onChange }: Props) {
+export function IncidentsFilter({ filters, onChange, onSearchDraftChange }: Props) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
@@ -26,6 +28,7 @@ export function IncidentsFilter({ filters, onChange }: Props) {
           onSubmit={(text) =>
             onChange(text ? { ...filters, text } : removeFilter(filters, "text"))
           }
+          onDraftChange={onSearchDraftChange}
         />
         <AddFilterMenu
           fields={filterFields}

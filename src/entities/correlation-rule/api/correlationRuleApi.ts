@@ -1,4 +1,4 @@
-import { axiosApi } from "@/shared/api";
+import { axiosApi, DEFAULT_LIST_SORT, type ListSortParams } from "@/shared/api";
 import type {
   CorrelationFolderAssignmentsResponse,
   CorrelationFolderAssignResponse,
@@ -24,9 +24,9 @@ import type {
 const rulePath = (correlationId: string) =>
   `/correlation-rules/${encodeURIComponent(correlationId)}`;
 
-/** GET /correlation-rules/ — массив без пагинации и фильтров */
-export async function fetchCorrelationRules() {
-  const result = await axiosApi.get<CorrelationRuleType[]>("/correlation-rules/");
+/** GET /correlation-rules/ — массив без пагинации и фильтров, отсортированный backend */
+export async function fetchCorrelationRules(sort: ListSortParams = DEFAULT_LIST_SORT) {
+  const result = await axiosApi.get<CorrelationRuleType[]>("/correlation-rules/", { params: sort });
   return result.data;
 }
 

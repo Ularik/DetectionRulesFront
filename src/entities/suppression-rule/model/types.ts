@@ -1,5 +1,6 @@
-// Схемы backend /supersession-rules (OpenAPI, сверено 2026-11-25)
+// Схемы backend /supersession-rules (OpenAPI, сверено 2026-12-02)
 
+/** Значения итоговых полей инцидента — приходят в результате POST /test */
 export type SuppressionAction = "block" | "investigate" | "monitor" | "ignore";
 
 export type SuppressionSeverity = "critical" | "high" | "medium" | "low" | "info";
@@ -30,16 +31,11 @@ export interface SuppressionMatchSchema {
   contains: string[];
 }
 
-/** SuppressionActionResponseSchema — в ответе все переопределения могут быть null */
+/** SuppressionActionResponseSchema — действие в ответе: mode, suppressed, suppression_reason */
 export interface SuppressionActionResponseSchema {
   /** Режим обработки; движок поддерживает только suppress */
-  mode: string | null;
-  attack_type: string | null;
-  decision: string | null;
-  severity: string | null;
-  risk_score: number | null;
-  action: string | null;
-  /** Признак suppressed у инцидента */
+  mode: string;
+  /** true — инцидент подавляется */
   suppressed: boolean;
   suppression_reason: string | null;
 }
@@ -61,14 +57,12 @@ export interface SuppressionRuleType {
   updated_by: string | null;
 }
 
-/** SuppressionActionSchema — действие в теле POST (все переопределения необязательны) */
+/**
+ * SuppressionActionSchema — действие в теле POST/PUT: только mode, suppressed, suppression_reason.
+ * Прежние переопределения (attack_type, decision, severity, risk_score, action) движок отбрасывает
+ */
 export interface SuppressionActionRequestSchema {
   mode: "suppress";
-  attack_type: string | null;
-  decision: SuppressionDecision | null;
-  severity: SuppressionSeverity | null;
-  risk_score: number | null;
-  action: SuppressionAction | null;
   suppressed: boolean;
   suppression_reason: string | null;
 }
@@ -84,18 +78,14 @@ export interface SuppressionRuleCreateType {
 }
 
 /**
- * SuppressionRuleUpdateSchema — тело PUT. Поля action передаются плоско;
- * mode, action.attack_type и action.severity через PUT не меняются, enabled — через PATCH /status
+ * SuppressionRuleUpdateSchema — тело PUT: правило целиком, action — объект как в POST.
+ * Плоские decision/risk_score/suppressed/suppression_reason — старый формат, не используем; enabled — через PATCH /status
  */
 export interface SuppressionRuleUpdateType {
   description: string;
   reason: string | null;
   match: SuppressionMatchSchema;
-  decision: SuppressionDecision | null;
-  risk_score: number | null;
-  action: SuppressionAction | null;
-  suppressed: boolean;
-  suppression_reason: string | null;
+  action: SuppressionActionRequestSchema;
   tags: string[];
 }
 
@@ -170,6 +160,30 @@ export interface MatchFieldType {
 
 export interface MatchFieldResponseType {
   items: MatchFieldType[];
+  count: number;
+  frontend_rules: Record<string, string>;
+}
+
+/** ActionFieldSchema — метаданные поля action (GET /supersession-rules/suppression-action-fields) */
+export interface ActionFieldType {
+  field: string;
+  path: string;
+  label: string;
+  description: string;
+  type: "enum" | "number" | "boolean" | "string" | (string & {});
+  ui_control: "select" | "number" | "boolean" | "input" | (string & {});
+  multiple: boolean;
+  required: boolean;
+  default: boolean | number | string | null;
+  values: { value: string; label: string }[] | null;
+  reference: string | null;
+  reference_description: string | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface ActionFieldResponseType {
+  items: ActionFieldType[];
   count: number;
   frontend_rules: Record<string, string>;
 }

@@ -2,6 +2,7 @@ export type {
   CorrelationSeverity,
   CorrelationRuleType,
   CorrelationRuleRequestCreateUpdateType,
+  CorrelationRuleTestRule,
   CorrelationRuleStatusType,
   CorrelationRuleDeleteResponse,
   SequenceValueType,

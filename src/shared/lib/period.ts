@@ -44,3 +44,13 @@ export function formatPeriod(from?: string, to?: string) {
   if (!from && !to) return "За всё время";
   return `${from ? formatDateTime(from) : "…"} — ${to ? formatDateTime(to) : "сейчас"}`;
 }
+
+/** Одинаковые параметры фильтра без учёта порядка ключей — как при хешировании ключа запроса в React Query.
+ * Нужна, чтобы повторное «Найти» с теми же фильтрами перезапрашивало данные явно */
+export function sameFilterParams<T extends object>(left: T, right: T) {
+  const leftKeys = Object.keys(left) as (keyof T)[];
+  return (
+    leftKeys.length === Object.keys(right).length &&
+    leftKeys.every((key) => left[key] === right[key])
+  );
+}

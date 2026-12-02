@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { ListSortParams } from "@/shared/api";
 import {
   fetchCorrelationRule,
   fetchCorrelationFolderAssignments,
@@ -10,10 +11,11 @@ import {
 } from "./correlationRuleApi";
 import { correlationRuleKeys } from "./queryKeys";
 
-export const useCorrelationRules = () =>
+export const useCorrelationRules = (sort?: ListSortParams) =>
   useQuery({
-    queryKey: correlationRuleKeys.lists(),
-    queryFn: fetchCorrelationRules,
+    queryKey: correlationRuleKeys.list(sort),
+    queryFn: () => fetchCorrelationRules(sort),
+    placeholderData: keepPreviousData,
   });
 
 export const useCorrelationRule = (correlationId: string) =>

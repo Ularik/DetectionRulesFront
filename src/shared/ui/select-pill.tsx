@@ -1,16 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "@/shared/lib/utils";
+import { DropdownSelect } from "./dropdown-select";
 
-// Фильтр-«пилюля» из макетов CERT-KG SIEM: «Тип: Все ▾». Нативный select лежит прозрачным слоем поверх
+// Фильтр-«пилюля» из макетов CERT-KG SIEM: «Тип: Все ▾». Варианты — <option>, как у нативного select
 export function SelectPill({
   label,
   value,
   display,
   onChange,
   icon,
+  ariaLabel,
+  className,
   children,
 }: {
   label: string;
@@ -18,22 +20,30 @@ export function SelectPill({
   display: string;
   onChange: (value: string) => void;
   icon?: ReactNode;
+  /** По умолчанию «Фильтр: {label}» */
+  ariaLabel?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="relative flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-white pr-9 pl-3.5 text-sm text-ink focus-within:border-brand-light focus-within:ring-2 focus-within:ring-brand-light/20">
-      {icon}
-      <span className="text-ink-muted">{label}:</span>
-      <span className={cn("max-w-[150px] truncate", value && "font-medium")}>{display}</span>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-3 size-4 text-ink-muted" />
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-label={`Фильтр: ${label}`}
-        className="absolute inset-0 cursor-pointer appearance-none opacity-0"
-      >
-        {children}
-      </select>
-    </div>
+    <DropdownSelect
+      value={value}
+      onChange={onChange}
+      ariaLabel={ariaLabel ?? `Фильтр: ${label}`}
+      display={display}
+      valueClassName={cn("max-w-[150px]", value && "font-medium")}
+      leading={
+        <>
+          {icon}
+          <span className="shrink-0 text-ink-muted">{label}:</span>
+        </>
+      }
+      className={cn(
+        "h-11 shrink-0 rounded-xl border border-line bg-white px-3.5 hover:bg-surface-muted focus-visible:border-brand-light focus-visible:ring-2 focus-visible:ring-brand-light/20 data-[state=open]:border-brand-light",
+        className,
+      )}
+    >
+      {children}
+    </DropdownSelect>
   );
 }

@@ -15,7 +15,7 @@ export const useSetSuppressionRuleStatus = ({ silent = false }: { silent?: boole
   return useMutation({
     mutationFn: (change: StatusChange) => patchSuppressionRuleStatus(change),
     onSuccess: (updatedRule) => {
-      queryClient.setQueryData<SuppressionRuleType[]>(suppressionRuleKeys.lists(), (rules) =>
+      queryClient.setQueriesData<SuppressionRuleType[]>({ queryKey: suppressionRuleKeys.lists() }, (rules) =>
         rules?.map((rule) => (rule.suppression_id === updatedRule.suppression_id ? updatedRule : rule)),
       );
       queryClient.setQueryData(suppressionRuleKeys.detail(updatedRule.suppression_id), updatedRule);

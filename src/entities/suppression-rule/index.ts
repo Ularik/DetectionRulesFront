@@ -15,6 +15,8 @@ export type {
   SuppressionRuleTestResponse,
   MatchFieldType,
   MatchFieldResponseType,
+  ActionFieldType,
+  ActionFieldResponseType,
 } from "./model/types";
 export {
   fetchSuppressionRules,
@@ -25,12 +27,14 @@ export {
   deleteSuppressionRule,
   testSuppressionRule,
   fetchSuppressionMatchFields,
+  fetchSuppressionActionFields,
 } from "./api/suppressionRuleApi";
 export {
   suppressionRuleKeys,
   useSuppressionRules,
   useSuppressionRule,
   useSuppressionMatchFields,
+  useSuppressionActionFields,
 } from "./api/queries";
 export {
   SUPPRESSION_ACTIONS,

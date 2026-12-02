@@ -1,5 +1,6 @@
-import { axiosApi } from "@/shared/api";
+import { axiosApi, DEFAULT_LIST_SORT, type ListSortParams } from "@/shared/api";
 import type {
+  ActionFieldResponseType,
   MatchFieldResponseType,
   SuppressionRuleCreateType,
   SuppressionRuleCreateUpdateResult,
@@ -12,8 +13,9 @@ import type {
 
 const path = (suppressionId: string) => `/supersession-rules/${encodeURIComponent(suppressionId)}`;
 
-export async function fetchSuppressionRules() {
-  const result = await axiosApi.get<SuppressionRuleType[]>("/supersession-rules/");
+/** GET /supersession-rules/ — массив без пагинации, отсортированный backend */
+export async function fetchSuppressionRules(sort: ListSortParams = DEFAULT_LIST_SORT) {
+  const result = await axiosApi.get<SuppressionRuleType[]>("/supersession-rules/", { params: sort });
   return result.data;
 }
 
@@ -67,6 +69,13 @@ export async function testSuppressionRule(data: SuppressionRuleTestRequest) {
 export async function fetchSuppressionMatchFields() {
   const result = await axiosApi.get<MatchFieldResponseType>(
     "/supersession-rules/suppression-match-fields",
+  );
+  return result.data;
+}
+
+export async function fetchSuppressionActionFields() {
+  const result = await axiosApi.get<ActionFieldResponseType>(
+    "/supersession-rules/suppression-action-fields",
   );
   return result.data;
 }

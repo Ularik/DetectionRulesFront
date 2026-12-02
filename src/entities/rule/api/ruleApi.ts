@@ -1,4 +1,4 @@
-import { axiosApi } from "@/shared/api";
+import { axiosApi, DEFAULT_LIST_SORT, type ListSortParams } from "@/shared/api";
 import type {
   DetectionCategoryCreate,
   AllRulesResponse,
@@ -33,14 +33,14 @@ export const fetchRules = async (filters: QueryFiltersType) => {
 
 // Пачка правил; если backend не может отдать пачку (500 из-за одной битой записи),
 // перезапрашиваем её по одному правилу и пропускаем только сломанные
-async function fetchRulesChunk(offset: number, limit: number) {
+async function fetchRulesChunk(offset: number, limit: number, sort: ListSortParams) {
   try {
-    const { items } = await fetchRules({ offset, limit });
+    const { items } = await fetchRules({ offset, limit, ...sort });
     return { items, failed: 0 };
   } catch {
     const single = await Promise.allSettled(
       Array.from({ length: limit }, (_, index) =>
-        fetchRules({ offset: offset + index, limit: 1 }),
+        fetchRules({ offset: offset + index, limit: 1, ...sort }),
       ),
     );
     const items = single.flatMap((result) =>
@@ -65,10 +65,13 @@ async function fetchRulesTotal() {
 
 /**
  * Все правила целиком: фильтры по scope/категории/статусу/severity и счётчики раздела
- * backend не считает, поэтому список собирается на клиенте пачками по RULES_MAX_LIMIT
+ * backend не считает, поэтому список собирается на клиенте пачками по RULES_MAX_LIMIT.
+ * Все пачки запрашиваются с одной сортировкой, чтобы offset указывал на один и тот же порядок
  */
-export const fetchAllRules = async (): Promise<AllRulesResponse> => {
-  const first = await fetchRules({ offset: 0, limit: RULES_MAX_LIMIT }).catch(
+export const fetchAllRules = async (
+  sort: ListSortParams = DEFAULT_LIST_SORT,
+): Promise<AllRulesResponse> => {
+  const first = await fetchRules({ offset: 0, limit: RULES_MAX_LIMIT, ...sort }).catch(
     () => null,
   );
   const total = first?.total ?? (await fetchRulesTotal());
@@ -79,7 +82,7 @@ export const fetchAllRules = async (): Promise<AllRulesResponse> => {
   }
   const chunks = await Promise.all(
     offsets.map((offset) =>
-      fetchRulesChunk(offset, Math.min(RULES_MAX_LIMIT, total - offset)),
+      fetchRulesChunk(offset, Math.min(RULES_MAX_LIMIT, total - offset), sort),
     ),
   );
 

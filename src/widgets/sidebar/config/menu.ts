@@ -9,6 +9,7 @@ import {
   Layers,
   LocateFixed,
   type LucideIcon,
+  MonitorSmartphone,
   Shuffle,
   Radar,
   Settings,
@@ -75,6 +76,11 @@ export const dashboardMenuItems: DashboardMenuItem[] = [
     label: "Источники",
     href: routes.sources,
     icon: Layers,
+  },
+  {
+    label: "Агенты Wazuh",
+    href: routes.wazuhAgents,
+    icon: MonitorSmartphone,
   },
 ];
 

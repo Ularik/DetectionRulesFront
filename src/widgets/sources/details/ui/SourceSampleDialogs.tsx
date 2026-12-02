@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BarChart3, FileText } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/shared/ui/dialog";
 import { cn } from "@/shared/lib/utils";
+import { DropdownSelect } from "@/shared/ui/dropdown-select";
 import {
   SourceTag,
   formatSourceDateTime,
@@ -20,20 +21,22 @@ const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white sm:max-w
 
 function SizeSelect({ value, onChange }: { value: number; onChange: (value: number) => void }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-ink-muted">
+    <div className="flex items-center gap-2 text-sm text-ink-muted">
       Событий в выборке:
-      <select
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="h-8 rounded-lg border border-line bg-white px-2 text-sm text-ink"
+      <DropdownSelect
+        value={String(value)}
+        onChange={(next) => onChange(Number(next))}
+        ariaLabel="Событий в выборке"
+        className="h-8 rounded-lg border border-line bg-white px-2.5 hover:bg-surface-muted data-[state=open]:border-brand-light"
+        contentClassName="min-w-20"
       >
         {SIZE_OPTIONS.map((option) => (
           <option key={option} value={option}>
             {option}
           </option>
         ))}
-      </select>
-    </label>
+      </DropdownSelect>
+    </div>
   );
 }
 

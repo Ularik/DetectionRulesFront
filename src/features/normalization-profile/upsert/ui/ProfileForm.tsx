@@ -7,6 +7,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { inputClass } from "@/shared/ui/form";
+import { DropdownSelect } from "@/shared/ui/dropdown-select";
 import { cn } from "@/shared/lib/utils";
 import {
   NORMALIZATION_FORMATS,
@@ -238,14 +239,19 @@ export function ProfileForm({
             </Field>
 
             <Field label="Формат событий">
-              <select value={format} onChange={(event) => setFormat(event.target.value)} className={inputClass}>
+              <DropdownSelect
+                value={format}
+                onChange={setFormat}
+                ariaLabel="Формат событий"
+                className={cn(inputClass, "data-[state=open]:border-brand-light")}
+              >
                 {!NORMALIZATION_FORMATS.includes(format as never) && <option value={format}>{format}</option>}
                 {NORMALIZATION_FORMATS.map((item) => (
                   <option key={item} value={item}>
                     {formatNormalizationFormat(item)}
                   </option>
                 ))}
-              </select>
+              </DropdownSelect>
             </Field>
 
             <label className="flex items-center gap-3 self-end rounded-2xl border border-line bg-surface-muted px-4 py-3">
@@ -293,14 +299,16 @@ export function ProfileForm({
                     className="grid gap-2 px-3 py-2.5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_40px] md:items-start md:gap-3"
                   >
                     <div className="flex flex-col gap-1">
-                      <select
+                      <DropdownSelect
                         value={row.field}
-                        onChange={(event) => handleFieldChange(row, event.target.value)}
-                        aria-label="Поле SOC Engine"
-                        className={cn(inputClass, "rounded-xl py-2")}
+                        onChange={(value) => handleFieldChange(row, value)}
+                        ariaLabel="Поле SOC Engine"
+                        display={row.field ? undefined : <span className="text-ink-muted">Выберите поле</span>}
+                        className={cn(inputClass, "rounded-xl py-2 data-[state=open]:border-brand-light")}
+                        contentClassName="max-w-[min(32rem,calc(100vw-2rem))]"
                       >
                         {renderFieldOptions(row.field)}
-                      </select>
+                      </DropdownSelect>
                       {description && <span className="text-[11px] text-ink-muted">{description}</span>}
                     </div>
                     <input

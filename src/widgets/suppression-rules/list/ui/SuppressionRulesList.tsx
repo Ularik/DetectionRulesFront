@@ -26,6 +26,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/shared/ui/button";
 import { PaginationControl } from "@/shared/ui/pagination";
+import { ListSortControl } from "@/shared/ui/list-sort-control";
+import { DEFAULT_LIST_SORT, type ListSortBy, type ListSortParams } from "@/shared/api";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { SelectPill } from "@/shared/ui/select-pill";
 import { SearchInput } from "@/shared/ui/search-input";
@@ -54,8 +56,12 @@ const ALL = "";
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 type StatusFilter = "" | "enabled" | "disabled";
-type SortKey = "id" | "description" | "type" | "updated" | "status";
+type SortKey = "created" | "id" | "description" | "type" | "updated" | "status";
 type Sort = { key: SortKey; direction: "asc" | "desc" };
+
+// По дате создания и названию сортирует backend; остальные колонки досортировывают его порядок на клиенте
+const SERVER_SORT_BY: Partial<Record<SortKey, ListSortBy>> = { created: "created_at", description: "name" };
+type ClientSortKey = Exclude<SortKey, "created" | "description">;
 
 function formatDateTime(value: string | null) {
   if (!value) return null;
@@ -83,12 +89,10 @@ function matchesSearch(rule: SuppressionRuleType, query: string) {
   ].some((value) => value?.toLowerCase().includes(query));
 }
 
-function sortValue(rule: SuppressionRuleType, key: SortKey): string | number {
+function sortValue(rule: SuppressionRuleType, key: ClientSortKey): string | number {
   switch (key) {
     case "id":
       return rule.suppression_id;
-    case "description":
-      return rule.description;
     case "type":
       return EXCLUSION_TYPE_LABELS[getExclusionType(rule.match)];
     case "updated":
@@ -116,14 +120,15 @@ type Props = {
 
 export function SuppressionRulesList({ selectedId, detail }: Props) {
   const router = useRouter();
-  const { data: rules = [], isPending, isError, isFetching, refetch } = useSuppressionRules();
+  const [sort, setSort] = useState<Sort>({ key: "created", direction: "desc" });
+  const [serverSort, setServerSort] = useState<ListSortParams>(DEFAULT_LIST_SORT);
+  const { data: rules = [], isPending, isError, isFetching, refetch } = useSuppressionRules(serverSort);
   const setStatus = useSetSuppressionRuleStatus({ silent: true });
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("");
   const [typeFilter, setTypeFilter] = useState(ALL);
   const [attackTypeFilter, setAttackTypeFilter] = useState(ALL);
-  const [sort, setSort] = useState<Sort>({ key: "id", direction: "asc" });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -146,8 +151,9 @@ export function SuppressionRulesList({ selectedId, detail }: Props) {
       return true;
     })
     .sort((a, b) => {
-      const left = sortValue(a, sort.key);
-      const right = sortValue(b, sort.key);
+      if (SERVER_SORT_BY[sort.key]) return 0;
+      const left = sortValue(a, sort.key as ClientSortKey);
+      const right = sortValue(b, sort.key as ClientSortKey);
       const result =
         typeof left === "number" && typeof right === "number"
           ? left - right
@@ -179,12 +185,21 @@ export function SuppressionRulesList({ selectedId, detail }: Props) {
       setPage(1);
     };
 
-  const toggleSort = (key: SortKey) =>
-    setSort((current) =>
-      current.key === key
-        ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
-        : { key, direction: "asc" },
-    );
+  const toggleSort = (key: SortKey) => {
+    const next: Sort =
+      sort.key === key
+        ? { key, direction: sort.direction === "asc" ? "desc" : "asc" }
+        : { key, direction: key === "created" ? "desc" : "asc" };
+    setSort(next);
+    const sortBy = SERVER_SORT_BY[key];
+    if (sortBy) setServerSort({ sort_by: sortBy, sort_order: next.direction });
+  };
+
+  // Выбор в «Сортировать по» сбрасывает клиентскую сортировку по колонке
+  const changeServerSort = (next: ListSortParams) => {
+    setServerSort(next);
+    setSort({ key: next.sort_by === "name" ? "description" : "created", direction: next.sort_order });
+  };
 
   const toggleChecked = (ruleId: string) =>
     setChecked((current) => {
@@ -286,6 +301,7 @@ export function SuppressionRulesList({ selectedId, detail }: Props) {
             </option>
           ))}
         </SelectPill>
+        <ListSortControl value={serverSort} onChange={changeServerSort} />
         <button
           type="button"
           onClick={() => refetch()}

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { ArrowDown, ShieldAlert, SquareMinus, SquarePlus } from "lucide-react";
+import { ArrowDown, ChevronRight, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { PaginationControl } from "@/shared/ui/pagination";
 import { PageHeader, pageStackClass } from "@/shared/ui/page-header";
@@ -174,7 +174,6 @@ export function ScenariosList() {
                     const severity = scenario.severity
                       ? INCIDENT_SEVERITY_COLORS[scenario.severity]
                       : undefined;
-                    const ToggleIcon = isExpanded ? SquareMinus : SquarePlus;
 
                     return (
                       <Fragment key={scenarioId}>
@@ -192,7 +191,9 @@ export function ScenariosList() {
                               aria-label={`${isExpanded ? "Свернуть" : "Развернуть"} сценарий ${scenario.scenario_id ?? ""}`}
                               className="flex size-6 items-center justify-center text-[#595555] hover:text-brand-light"
                             >
-                              <ToggleIcon className="size-[18px]" />
+                              <ChevronRight
+                                className={cn("size-[18px] transition-transform", isExpanded && "rotate-90")}
+                              />
                             </button>
                           </td>
                           <td className={cn(cellClass, "py-2 leading-[17px] whitespace-nowrap")}>

@@ -208,7 +208,7 @@ const categoryColumns: ReferenceColumn<DetectionCategory>[] = [
   {
     key: "attack",
     header: "Тип атаки",
-    sortValue: (item) => item.default_attack_type,
+    sortValue: (item) => item.default_attack_type ?? "",
     render: (item) => <span className="font-mono text-[13px]">{item.default_attack_type || "—"}</span>,
     className: "break-all",
   },
@@ -222,13 +222,16 @@ const categoryColumns: ReferenceColumn<DetectionCategory>[] = [
   {
     key: "severity",
     header: "Критичность",
-    sortValue: (item) => item.default_severity,
-    render: (item) => (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <span className={cn("size-2 rounded-full", RULE_SEVERITY_DOT[item.default_severity] ?? "bg-gray-300")} />
-        {item.default_severity}
-      </span>
-    ),
+    sortValue: (item) => item.default_severity ?? "",
+    render: (item) =>
+      item.default_severity ? (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className={cn("size-2 rounded-full", RULE_SEVERITY_DOT[item.default_severity] ?? "bg-gray-300")} />
+          {item.default_severity}
+        </span>
+      ) : (
+        "—"
+      ),
   },
   {
     key: "enabled",

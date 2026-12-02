@@ -1,11 +1,9 @@
 import type {
-  SuppressionAction,
-  SuppressionDecision,
+  SuppressionActionRequestSchema,
   SuppressionMatchSchema,
   SuppressionRuleCreateType,
   SuppressionRuleType,
   SuppressionRuleUpdateType,
-  SuppressionSeverity,
 } from "@/entities/suppression-rule";
 
 /** Значения формы: необязательные поля — пустые строки, числа редактируются строками */
@@ -25,12 +23,7 @@ export interface SuppressionRuleFormValues {
   paths: string[];
   path_prefixes: string[];
   contains: string[];
-  // action
-  action: SuppressionAction | "";
-  severity: SuppressionSeverity | "";
-  decision: SuppressionDecision | "";
-  risk_score: string;
-  override_attack_type: string;
+  // action: backend принимает только mode (всегда suppress), suppressed и suppression_reason
   suppressed: boolean;
   suppression_reason: string;
 }
@@ -53,17 +46,9 @@ export const suppressionRuleFormDefaults: SuppressionRuleFormValues = {
   paths: [],
   path_prefixes: [],
   contains: [],
-  action: "ignore",
-  severity: "low",
-  decision: "benign",
-  risk_score: "",
-  override_attack_type: "",
   suppressed: true,
   suppression_reason: "",
 };
-
-const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | "" =>
-  allowed.includes(value as T) ? (value as T) : "";
 
 export function suppressionRuleToFormValues(rule: SuppressionRuleType): SuppressionRuleFormValues {
   const { match, action } = rule;
@@ -82,11 +67,6 @@ export function suppressionRuleToFormValues(rule: SuppressionRuleType): Suppress
     paths: [...match.paths],
     path_prefixes: [...match.path_prefixes],
     contains: [...match.contains],
-    action: pick(action.action, ["block", "investigate", "monitor", "ignore"]),
-    severity: pick(action.severity, ["critical", "high", "medium", "low", "info"]),
-    decision: pick(action.decision, ["malicious", "suspicious", "benign"]),
-    risk_score: action.risk_score === null ? "" : String(action.risk_score),
-    override_attack_type: action.attack_type ?? "",
     suppressed: action.suppressed,
     suppression_reason: action.suppression_reason ?? "",
   };
@@ -116,7 +96,11 @@ export function formValuesToMatch(values: SuppressionRuleFormValues): Suppressio
   };
 }
 
-const riskScore = (value: string) => (value.trim() ? Number(value) : null);
+const formValuesToAction = (values: SuppressionRuleFormValues): SuppressionActionRequestSchema => ({
+  mode: "suppress",
+  suppressed: values.suppressed,
+  suppression_reason: text(values.suppression_reason),
+});
 
 /** Тело POST и правило для /test */
 export function formValuesToCreatePayload(values: SuppressionRuleFormValues): SuppressionRuleCreateType {
@@ -125,31 +109,18 @@ export function formValuesToCreatePayload(values: SuppressionRuleFormValues): Su
     description: values.description.trim(),
     reason: text(values.reason),
     match: formValuesToMatch(values),
-    action: {
-      mode: "suppress",
-      attack_type: text(values.override_attack_type),
-      decision: values.decision || null,
-      severity: values.severity || null,
-      risk_score: riskScore(values.risk_score),
-      action: values.action || null,
-      suppressed: values.suppressed,
-      suppression_reason: text(values.suppression_reason),
-    },
+    action: formValuesToAction(values),
     tags: values.tags,
   };
 }
 
-/** Тело PUT: action плоско; severity и новый тип атаки через PUT не меняются, enabled — через PATCH */
+/** Тело PUT: правило целиком, action — объект как в POST; enabled — через PATCH /status */
 export function formValuesToUpdatePayload(values: SuppressionRuleFormValues): SuppressionRuleUpdateType {
   return {
     description: values.description.trim(),
     reason: text(values.reason),
     match: formValuesToMatch(values),
-    decision: values.decision || null,
-    risk_score: riskScore(values.risk_score),
-    action: values.action || null,
-    suppressed: values.suppressed,
-    suppression_reason: text(values.suppression_reason),
+    action: formValuesToAction(values),
     tags: values.tags,
   };
 }

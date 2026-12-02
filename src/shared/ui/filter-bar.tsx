@@ -11,6 +11,7 @@ import {
 } from "@/shared/lib/period";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Input } from "./input";
+import { DropdownSelect } from "./dropdown-select";
 
 // Панель фильтров списков по макету CERT-KG SIEM: поиск, «Добавить фильтр», чипы применённых фильтров
 
@@ -96,19 +97,20 @@ export function AddFilterMenu<Name extends string>({
             </button>
 
             {field.options ? (
-              <select
+              <DropdownSelect
                 autoFocus
                 value={value}
-                onChange={(event) => setValue(event.target.value)}
-                className={controlClass}
+                onChange={setValue}
+                ariaLabel={field.label}
+                display={value ? undefined : <span className="text-ink-muted">Выберите значение</span>}
+                className={cn(controlClass, "data-[state=open]:border-brand-light")}
               >
-                <option value="">Выберите значение</option>
                 {field.options.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </DropdownSelect>
             ) : (
               <Input
                 autoFocus
@@ -195,11 +197,14 @@ export function FilterSearch({
   placeholder,
   label,
   onSubmit,
+  onDraftChange,
 }: {
   value: string;
   placeholder: string;
   label: string;
   onSubmit: (value: string) => void;
+  /** Текст до Enter — чтобы внешняя кнопка «Найти» могла применить его вместе с периодом */
+  onDraftChange?: (value: string) => void;
 }) {
   const [text, setText] = useState(value);
 
@@ -216,7 +221,10 @@ export function FilterSearch({
       <input
         type="search"
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          onDraftChange?.(event.target.value);
+        }}
         placeholder={placeholder}
         aria-label={label}
         className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"

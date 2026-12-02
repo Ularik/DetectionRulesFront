@@ -1,3 +1,5 @@
+import type { ListSortParams } from "@/shared/api";
+
 // Типы по схемам OpenAPI backend: RuleESSchema, RuleRequestCreateUpdateSchema, RuleConditionSchema
 
 export type SeverityHint = "info" | "low" | "medium" | "high" | "critical";
@@ -32,7 +34,8 @@ export interface RuleType {
   conditions: RuleCondition[];
   category: string | null;
   attack_type: string | null;
-  scenario_type: string | null;
+  /** Только в ответе (RuleESSchema); с 2026-12-01 убран из RuleRequestCreateUpdateSchema */
+  scenario_type?: string | null;
   mitre_ids: string[];
   tactics: string[];
   severity_hint: SeverityHint;
@@ -54,10 +57,17 @@ export interface RuleStatusPatchType {
 }
 
 /** RuleRequestCreateUpdateSchema — тело POST/PUT и поле rule в POST /rules/admin/test;
- * category, attack_type и description в запросе обязательны */
+ * category, attack_type и description в запросе обязательны, scenario_type не передаётся */
 export type RuleCreateUpdateType = Omit<
   RuleType,
-  "created_at" | "created_by" | "updated_at" | "updated_by" | "category" | "attack_type" | "description"
+  | "created_at"
+  | "created_by"
+  | "updated_at"
+  | "updated_by"
+  | "category"
+  | "attack_type"
+  | "description"
+  | "scenario_type"
 > & {
   category: string;
   attack_type: string;
@@ -74,7 +84,7 @@ export interface RuleDeleteResponse {
 }
 
 /** Параметры GET /rules/: поиск по pattern/description; с rule_id — страница из одного правила или пустая */
-export interface QueryFiltersType {
+export interface QueryFiltersType extends Partial<ListSortParams> {
   pattern?: string;
   description?: string;
   rule_id?: string;
@@ -95,18 +105,19 @@ export interface AllRulesResponse {
   failed: number;
 }
 
-/** GET /rules/enums/detection-categories */
+/** GET /rules/enums/detection-categories. Схема ответа в OpenAPI не описана:
+ * значения по умолчанию у категорий, заведённых без них, приходят null */
 export interface DetectionCategory {
   category: string;
   /** Есть в DetectionCategoryCreateSchema; в ответе GET схема не описана */
   scope?: string;
   name: string;
-  description: string;
-  default_attack_type: string;
-  default_scenario_type: string;
-  default_severity: SeverityHint;
-  default_mitre_ids: string[];
-  default_tactics: string[];
+  description: string | null;
+  default_attack_type: string | null;
+  default_scenario_type: string | null;
+  default_severity: SeverityHint | null;
+  default_mitre_ids: string[] | null;
+  default_tactics: string[] | null;
   enabled: boolean;
 }
 

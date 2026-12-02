@@ -42,6 +42,8 @@ export interface IncidentLite {
   analyst_status: ANALYST_STATUS;
   organization_id: string;
   attack_type: string;
+  /** Наименования атак; в OpenAPI схемы списка пока не описано — может отсутствовать */
+  attack_names?: string[];
   source_ip: string | null;
   source_user: string | null;
   observer_host: string;

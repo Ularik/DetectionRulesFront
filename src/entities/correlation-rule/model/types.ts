@@ -9,7 +9,8 @@ export interface CorrelationRuleType {
   /** Отображаемое название правила (не correlation_id); у старых правил может отсутствовать */
   name?: string | null;
   enabled: boolean;
-  scenario_type: string;
+  /** Из формы не задаётся (с 2026-12-01 убран из CorrelationRuleRequestCreateUpdateSchema) — у новых правил null */
+  scenario_type?: string | null;
   description: string | null;
   /** Максимальное окно между инцидентами, секунды */
   window_seconds: number;
@@ -32,12 +33,11 @@ export interface CorrelationRuleType {
 }
 
 /** CorrelationRuleRequestCreateUpdateSchema — тело POST/PUT; description, severity, confidence обязательны,
- * sequence и group_by — непустые */
+ * sequence и group_by — непустые. scenario_type не передаётся */
 export interface CorrelationRuleRequestCreateUpdateType {
   /** Необязательное отображаемое название, до 200 символов */
   name: string | null;
   enabled: boolean;
-  scenario_type: string;
   description: string;
   window_seconds: number;
   sequence: string[];
@@ -49,6 +49,11 @@ export interface CorrelationRuleRequestCreateUpdateType {
   tags: string[];
   /** Необязательно; значения — из GET /mitre/mitre, отозванные/устаревшие backend отклоняет */
   mitre_ids: string[];
+}
+
+/** CorrelationRuleTestRuleSchema — правило в POST /correlation-rules/test: здесь scenario_type пока обязателен (1–100 символов) */
+export interface CorrelationRuleTestRule extends CorrelationRuleRequestCreateUpdateType {
+  scenario_type: string;
 }
 
 /** CorrelationRuleStatusSchema — PATCH /correlation-rules/{id}/status */
@@ -132,9 +137,10 @@ export interface CorrelationTestIncident {
   [field: string]: unknown;
 }
 
-/** CorrelationRuleTestSchema — POST /correlation-rules/test */
+/** CorrelationRuleTestSchema — POST /correlation-rules/test; rule — CorrelationRuleTestRuleSchema,
+ * в нём scenario_type по-прежнему обязателен */
 export interface CorrelationRuleTestRequest {
-  rule: CorrelationRuleRequestCreateUpdateType;
+  rule: CorrelationRuleTestRule;
   incidents: CorrelationTestIncident[];
 }
 

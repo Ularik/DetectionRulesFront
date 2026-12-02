@@ -18,6 +18,7 @@ import { Button } from "@/shared/ui/button";
 import { PaginationControl } from "@/shared/ui/pagination";
 import { PageHeader, pageStackClass } from "@/shared/ui/page-header";
 import { cn } from "@/shared/lib/utils";
+import { DropdownSelect } from "@/shared/ui/dropdown-select";
 import { routes } from "@/shared/config";
 import { useOrganizations } from "@/entities/organization";
 import { getSourceTypeLabel, useSources } from "@/entities/source";
@@ -91,17 +92,16 @@ function FilterSelect({
   children: ReactNode;
 }) {
   return (
-    <label className="relative flex h-10 min-w-[160px] items-center gap-1.5 rounded-xl border border-line bg-white pr-9 pl-3.5 text-sm text-ink focus-within:border-brand-light focus-within:ring-2 focus-within:ring-brand-light/20">
-      <span className="text-ink-muted">{label}:</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent font-medium outline-none"
-      >
-        {children}
-      </select>
-      <ChevronDown aria-hidden className="pointer-events-none absolute right-3 size-4 text-ink-muted" />
-    </label>
+    <DropdownSelect
+      value={value}
+      onChange={onChange}
+      ariaLabel={label}
+      leading={<span className="shrink-0 text-ink-muted">{label}:</span>}
+      valueClassName="font-medium"
+      className="relative h-10 rounded-xl border border-line bg-white px-3.5 hover:bg-surface-muted focus-visible:border-brand-light focus-visible:ring-2 focus-visible:ring-brand-light/20 data-[state=open]:border-brand-light min-w-[160px]"
+    >
+      {children}
+    </DropdownSelect>
   );
 }
 
@@ -290,22 +290,21 @@ export function DataQualityOverview() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <label className="relative flex h-11 items-center gap-2 rounded-xl border border-line bg-white pr-9 pl-3 text-sm font-medium text-ink focus-within:ring-2 focus-within:ring-brand-light/20">
-            <Clock3 className="size-4 text-brand-light" aria-hidden />
-            <select
-              value={hours}
-              onChange={(event) => withPageReset(setHours)(Number(event.target.value))}
-              aria-label="Период"
-              className="cursor-pointer appearance-none bg-transparent outline-none"
-            >
-              {DATA_QUALITY_PERIODS.map((period) => (
-                <option key={period.hours} value={period.hours}>
-                  {period.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown aria-hidden className="pointer-events-none absolute right-3 size-4 text-ink-muted" />
-          </label>
+          <DropdownSelect
+            value={String(hours)}
+            onChange={(value) => withPageReset(setHours)(Number(value))}
+            ariaLabel="Период"
+            leading={<Clock3 className="size-4 shrink-0 text-brand-light" aria-hidden />}
+            valueClassName="font-medium"
+            className="relative h-11 rounded-xl border border-line bg-white px-3.5 hover:bg-surface-muted focus-visible:border-brand-light focus-visible:ring-2 focus-visible:ring-brand-light/20 data-[state=open]:border-brand-light gap-2 px-3"
+            contentClassName="min-w-44"
+          >
+            {DATA_QUALITY_PERIODS.map((period) => (
+              <option key={period.hours} value={period.hours}>
+                {period.label}
+              </option>
+            ))}
+          </DropdownSelect>
           <button
             type="button"
             onClick={refresh}

@@ -8,11 +8,9 @@ import { Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   ExclusionTypeLabel,
-  SUPPRESSION_ACTIONS,
-  SUPPRESSION_DECISIONS,
-  SUPPRESSION_SEVERITIES,
   getExclusionType,
   hasMatchConditions,
+  useSuppressionActionFields,
   useSuppressionMatchFields,
   type SuppressionMatchSchema,
 } from "@/entities/suppression-rule";
@@ -58,7 +56,6 @@ const MATCH_FORM_FIELDS = [
 // На какой вкладке поле — при ошибке валидации открывается нужная
 const FIELD_TAB: Partial<Record<keyof SuppressionRuleFormValues, SuppressionRuleFormTab>> = {
   ...Object.fromEntries(MATCH_FORM_FIELDS.map((field) => [field, "conditions"])),
-  risk_score: "action",
   suppression_reason: "action",
 };
 
@@ -117,6 +114,7 @@ export function SuppressionRuleForm({
   const [matchError, setMatchError] = useState<string | null>(null);
 
   const { data: matchFields } = useSuppressionMatchFields();
+  const { data: actionFields } = useSuppressionActionFields();
   const { data: attackTypes } = useAttackTypes();
   const attackTypeOptions = attackTypes?.items ?? [];
   const createMutation = useCreateSuppressionRule();
@@ -137,6 +135,17 @@ export function SuppressionRuleForm({
 
   const hint = (field: keyof SuppressionMatchSchema) =>
     matchFields?.items.find((item) => item.field === field)?.description;
+
+  // Вкладка «Действие»: подписи и подсказки из GET /supersession-rules/suppression-action-fields.
+  // Движок отдаёт там и устаревшие поля (attack_type, decision, severity, risk_score, action) — их не показываем
+  const actionField = (field: "mode" | "suppressed" | "suppression_reason") =>
+    actionFields?.items.find((item) => item.field === field);
+  const actionLabel = (field: "mode" | "suppressed" | "suppression_reason", fallback: string) =>
+    actionField(field)?.label || fallback;
+  const actionHint = (field: "mode" | "suppressed" | "suppression_reason") => actionField(field)?.description;
+  const modeOptions = actionField("mode")?.values?.length
+    ? actionField("mode")!.values!
+    : [{ value: "suppress", label: "Suppress" }];
 
   const close = () => router.push(routes.suppressionRules, { scroll: false });
 
@@ -397,97 +406,20 @@ export function SuppressionRuleForm({
 
         {/* Действие */}
         <div className={cn("flex flex-col gap-4", tab !== "action" && "hidden")}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Действие" hint="Итоговое действие инцидента">
-              <Controller
-                control={control}
-                name="action"
-                render={({ field }) => (
-                  <SelectBox value={field.value} ariaLabel="Действие" onChange={field.onChange}>
-                    <option value="">Не менять</option>
-                    {SUPPRESSION_ACTIONS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </SelectBox>
-                )}
-              />
-            </Field>
-            <Field
-              label="Severity"
-              hint={isEdit ? "Через редактирование не меняется — задаётся при создании правила" : "Итоговая критичность инцидента"}
-            >
-              <Controller
-                control={control}
-                name="severity"
-                render={({ field }) => (
-                  <SelectBox value={field.value} ariaLabel="Severity" disabled={isEdit} onChange={field.onChange}>
-                    <option value="">Не менять</option>
-                    {SUPPRESSION_SEVERITIES.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </SelectBox>
-                )}
-              />
-            </Field>
-            <Field label="Decision" hint="Итоговое решение по инциденту">
-              <Controller
-                control={control}
-                name="decision"
-                render={({ field }) => (
-                  <SelectBox value={field.value} ariaLabel="Decision" onChange={field.onChange}>
-                    <option value="">Не менять</option>
-                    {SUPPRESSION_DECISIONS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </SelectBox>
-                )}
-              />
-            </Field>
-            <Field label="Risk score" hint="Итоговый risk score (0–100); пусто — не менять" error={errors.risk_score?.message}>
-              <input
-                {...register("risk_score", { validate: intInRange(0, 100) })}
-                inputMode="numeric"
-                placeholder="10"
-                aria-invalid={Boolean(errors.risk_score) || undefined}
-                className={controlClass}
-              />
-            </Field>
-            <Field
-              label="Новый тип атаки"
-              hint={isEdit ? "Через редактирование не меняется — задаётся при создании правила" : "Переопределение attack_type инцидента"}
-              className="sm:col-span-2"
-            >
-              <Controller
-                control={control}
-                name="override_attack_type"
-                render={({ field }) => (
-                  <SelectBox
-                    value={field.value}
-                    ariaLabel="Новый тип атаки"
-                    disabled={isEdit}
-                    onChange={field.onChange}
-                  >
-                    <option value="">Не менять</option>
-                    {field.value && !attackTypeOptions.some((item) => item.value === field.value) && (
-                      <option value={field.value}>{field.value}</option>
-                    )}
-                    {attackTypeOptions.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </SelectBox>
-                )}
-              />
-            </Field>
-          </div>
-          <Field label="Причина подавления" error={errors.suppression_reason?.message}>
+          <Field label={actionLabel("mode", "Режим обработки")} hint={actionHint("mode")}>
+            <SelectBox value="suppress" ariaLabel={actionLabel("mode", "Режим обработки")} disabled onChange={() => {}}>
+              {modeOptions.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </SelectBox>
+          </Field>
+          <Field
+            label={actionLabel("suppression_reason", "Причина подавления")}
+            hint={actionHint("suppression_reason")}
+            error={errors.suppression_reason?.message}
+          >
             <input
               {...register("suppression_reason", {
                 maxLength: { value: REASON_MAX, message: `Не больше ${REASON_MAX} символов` },
@@ -496,13 +428,22 @@ export function SuppressionRuleForm({
               className={controlClass}
             />
           </Field>
-          <Controller
-            control={control}
-            name="suppressed"
-            render={({ field }) => (
-              <Toggle checked={field.value} onChange={field.onChange} label="Подавить инцидент (suppressed)" />
+          <div className="flex flex-col gap-1">
+            <Controller
+              control={control}
+              name="suppressed"
+              render={({ field }) => (
+                <Toggle
+                  checked={field.value}
+                  onChange={field.onChange}
+                  label={actionLabel("suppressed", "Подавить Incident")}
+                />
+              )}
+            />
+            {actionHint("suppressed") && (
+              <p className="text-[11px] text-ink-muted">{actionHint("suppressed")}</p>
             )}
-          />
+          </div>
         </div>
 
         {/* Тестирование монтируется при открытии вкладки, чтобы пример брал актуальные значения формы */}

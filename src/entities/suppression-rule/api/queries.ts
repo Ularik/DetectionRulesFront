@@ -1,11 +1,12 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { DEFAULT_LIST_SORT, type ListSortParams } from "@/shared/api";
 import {
-  fetchSuppressionActionFields,
   fetchSuppressionMatchFields,
+  generateSuppressionTestIncident,
   fetchSuppressionRule,
   fetchSuppressionRules,
 } from "./suppressionRuleApi";
+import type { SuppressionRuleCreateType } from "../model/types";
 
 export const suppressionRuleKeys = {
   all: ["suppression-rules"] as const,
@@ -13,7 +14,9 @@ export const suppressionRuleKeys = {
   list: (sort: ListSortParams = DEFAULT_LIST_SORT) => [...suppressionRuleKeys.lists(), sort] as const,
   detail: (suppressionId: string) => [...suppressionRuleKeys.all, "detail", suppressionId] as const,
   matchFields: () => [...suppressionRuleKeys.all, "match-fields"] as const,
-  actionFields: () => [...suppressionRuleKeys.all, "action-fields"] as const,
+  /** requestId — номер генерации: каждое нажатие «Сгенерировать» даёт новый запрос */
+  generatedTest: (requestId: number, rule: SuppressionRuleCreateType) =>
+    [...suppressionRuleKeys.all, "generate-test", requestId, rule] as const,
 };
 
 export function useSuppressionRules(sort?: ListSortParams) {
@@ -41,11 +44,17 @@ export function useSuppressionMatchFields() {
   });
 }
 
-/** Метаданные полей action: подписи и подсказки для вкладки «Действие» */
-export function useSuppressionActionFields() {
+/**
+ * POST /generate-test — инцидент под условия правила (шаг 1 теста).
+ * Query, а не мутация: запрос стартует при открытии вкладки, а useMutation, вызванный из эффекта,
+ * теряет результат при повторном монтировании (StrictMode) и навсегда остаётся в pending
+ */
+export function useSuppressionTestIncident(requestId: number, rule: SuppressionRuleCreateType) {
   return useQuery({
-    queryKey: suppressionRuleKeys.actionFields(),
-    queryFn: fetchSuppressionActionFields,
-    staleTime: 10 * 60 * 1000,
+    queryKey: suppressionRuleKeys.generatedTest(requestId, rule),
+    queryFn: () => generateSuppressionTestIncident(rule),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
   });
 }

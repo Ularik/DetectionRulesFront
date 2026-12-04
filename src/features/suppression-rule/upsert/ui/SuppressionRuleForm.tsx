@@ -10,7 +10,6 @@ import {
   ExclusionTypeLabel,
   getExclusionType,
   hasMatchConditions,
-  useSuppressionActionFields,
   useSuppressionMatchFields,
   type SuppressionMatchSchema,
 } from "@/entities/suppression-rule";
@@ -56,7 +55,6 @@ const MATCH_FORM_FIELDS = [
 // На какой вкладке поле — при ошибке валидации открывается нужная
 const FIELD_TAB: Partial<Record<keyof SuppressionRuleFormValues, SuppressionRuleFormTab>> = {
   ...Object.fromEntries(MATCH_FORM_FIELDS.map((field) => [field, "conditions"])),
-  suppression_reason: "action",
 };
 
 const required = (label: string) => `Заполните поле «${label}»`;
@@ -114,7 +112,6 @@ export function SuppressionRuleForm({
   const [matchError, setMatchError] = useState<string | null>(null);
 
   const { data: matchFields } = useSuppressionMatchFields();
-  const { data: actionFields } = useSuppressionActionFields();
   const { data: attackTypes } = useAttackTypes();
   const attackTypeOptions = attackTypes?.items ?? [];
   const createMutation = useCreateSuppressionRule();
@@ -135,17 +132,6 @@ export function SuppressionRuleForm({
 
   const hint = (field: keyof SuppressionMatchSchema) =>
     matchFields?.items.find((item) => item.field === field)?.description;
-
-  // Вкладка «Действие»: подписи и подсказки из GET /supersession-rules/suppression-action-fields.
-  // Движок отдаёт там и устаревшие поля (attack_type, decision, severity, risk_score, action) — их не показываем
-  const actionField = (field: "mode" | "suppressed" | "suppression_reason") =>
-    actionFields?.items.find((item) => item.field === field);
-  const actionLabel = (field: "mode" | "suppressed" | "suppression_reason", fallback: string) =>
-    actionField(field)?.label || fallback;
-  const actionHint = (field: "mode" | "suppressed" | "suppression_reason") => actionField(field)?.description;
-  const modeOptions = actionField("mode")?.values?.length
-    ? actionField("mode")!.values!
-    : [{ value: "suppress", label: "Suppress" }];
 
   const close = () => router.push(routes.suppressionRules, { scroll: false });
 
@@ -405,45 +391,17 @@ export function SuppressionRuleForm({
         </div>
 
         {/* Действие */}
-        <div className={cn("flex flex-col gap-4", tab !== "action" && "hidden")}>
-          <Field label={actionLabel("mode", "Режим обработки")} hint={actionHint("mode")}>
-            <SelectBox value="suppress" ariaLabel={actionLabel("mode", "Режим обработки")} disabled onChange={() => {}}>
-              {modeOptions.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </SelectBox>
-          </Field>
-          <Field
-            label={actionLabel("suppression_reason", "Причина подавления")}
-            hint={actionHint("suppression_reason")}
-            error={errors.suppression_reason?.message}
-          >
-            <input
-              {...register("suppression_reason", {
-                maxLength: { value: REASON_MAX, message: `Не больше ${REASON_MAX} символов` },
-              })}
-              placeholder="Доверенный инструмент"
-              className={controlClass}
-            />
-          </Field>
-          <div className="flex flex-col gap-1">
-            <Controller
-              control={control}
-              name="suppressed"
-              render={({ field }) => (
-                <Toggle
-                  checked={field.value}
-                  onChange={field.onChange}
-                  label={actionLabel("suppressed", "Подавить Incident")}
-                />
-              )}
-            />
-            {actionHint("suppressed") && (
-              <p className="text-[11px] text-ink-muted">{actionHint("suppressed")}</p>
+        <div className={cn("flex flex-col gap-1", tab !== "action" && "hidden")}>
+          <Controller
+            control={control}
+            name="suppressed"
+            render={({ field }) => (
+              <Toggle checked={field.value} onChange={field.onChange} label="Подавить инцидент" />
             )}
-          </div>
+          />
+          <p className="text-[11px] text-ink-muted">
+            Включено — инцидент, на котором сработало правило, помечается подавленным
+          </p>
         </div>
 
         {/* Тестирование монтируется при открытии вкладки, чтобы пример брал актуальные значения формы */}

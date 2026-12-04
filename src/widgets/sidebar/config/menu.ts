@@ -43,11 +43,6 @@ export const dashboardMenuItems: DashboardMenuItem[] = [
     exact: true,
   },
   {
-    label: "Организации",
-    href: routes.organizations,
-    icon: Bell,
-  },
-  {
     label: "Raw data",
     href: routes.events,
     icon: Database,
@@ -72,16 +67,6 @@ export const dashboardMenuItems: DashboardMenuItem[] = [
     href: routes.mitre,
     icon: Crosshair,
   },
-  {
-    label: "Источники",
-    href: routes.sources,
-    icon: Layers,
-  },
-  {
-    label: "Агенты Wazuh",
-    href: routes.wazuhAgents,
-    icon: MonitorSmartphone,
-  },
 ];
 
 // Группа «Администрирование» закреплена внизу сайдбара и раскрывается по клику
@@ -89,6 +74,21 @@ export const administrationMenu = {
   label: "Администрирование",
   icon: Settings,
   items: [
+    {
+      label: "Организации",
+      href: routes.organizations,
+      icon: Bell,
+    },
+    {
+      label: "Источники",
+      href: routes.sources,
+      icon: Layers,
+    },
+    {
+      label: "Агенты Wazuh",
+      href: routes.wazuhAgents,
+      icon: MonitorSmartphone,
+    },
     {
       label: "Правила обнаружения",
       href: routes.rules,

@@ -745,6 +745,7 @@ export function IncidentModalContent({
           <Card title="Источник наблюдения">
             <Rows>
               <Row label="observer_host" value={incident.observer_host} />
+              <Row label="observer_ip" value={incident.observer_ip} />
               <Row
                 label="log_source_types"
                 value={incident.log_source_types}

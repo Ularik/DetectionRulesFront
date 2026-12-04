@@ -46,7 +46,8 @@ export interface IncidentLite {
   attack_names?: string[];
   source_ip: string | null;
   source_user: string | null;
-  observer_host: string;
+  observer_host: string | null;
+  observer_ip?: string | null;
   destination_ip: string | null;
   destination_host: string | null;
   decision: "decision " | "malicious";
@@ -218,6 +219,7 @@ export interface Incident {
   source_users: string[];
   source_hosts: string[];
   observer_host: string | null;
+  observer_ip?: string | null;
   destination_ip: string | null;
   destination_ips: string[];
   destination_host: string | null;

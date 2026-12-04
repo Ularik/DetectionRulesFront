@@ -53,7 +53,8 @@ type SortKey =
   | "attack_names"
   | "source_ip"
   | "destination_ip"
-  | "end_time"
+  | "observer_host"
+  | "observer_ip"
   | "start_time"
   | "analyst_status";
 
@@ -64,7 +65,8 @@ const columns: Array<{ key: SortKey; label: string; width: string }> = [
   { key: "attack_names", label: "Наименование атаки", width: "w-[220px]" },
   { key: "source_ip", label: "Source IP", width: "w-[144px]" },
   { key: "destination_ip", label: "Destination IP", width: "w-[144px]" },
-  { key: "end_time", label: "Время", width: "w-[184px]" },
+  { key: "observer_host", label: "Устройство", width: "w-[160px]" },
+  { key: "observer_ip", label: "IP устройства", width: "w-[144px]" },
   { key: "start_time", label: "Начало инцидента", width: "w-[184px]" },
   { key: "analyst_status", label: "Статус", width: "w-[168px]" },
 ];
@@ -83,8 +85,8 @@ function getSortValue(incident: IncidentLite, key: SortKey) {
       ? ANALYST_STATUSES.indexOf(incident.analyst_status)
       : ANALYST_STATUSES.length;
   }
-  if (key === "end_time" || key === "start_time") {
-    return incident[key] ? new Date(incident[key]).getTime() : 0;
+  if (key === "start_time") {
+    return incident.start_time ? new Date(incident.start_time).getTime() : 0;
   }
   return incident[key] ?? "";
 }
@@ -209,7 +211,7 @@ export function IncidentsTable() {
       ) : (
         <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.04)]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1560px] text-left">
+            <table className="w-full min-w-[1680px] text-left">
               <thead className="border-b border-line-muted bg-surface-muted">
                 <tr>
                   <th className="w-10 py-3.5 pr-1.5 pl-4">
@@ -309,10 +311,15 @@ export function IncidentsTable() {
                           {incident.source_ip ?? incident.source_user ?? "—"}
                         </td>
                         <td className={cn(cellClass, "whitespace-nowrap")}>
-                          {incident.destination_ip ?? incident.destination_host ?? "—"}
+                          {incident.destination_ip ?? "—"}
+                        </td>
+                        <td className={cellClass}>
+                          <span className="block max-w-[160px] truncate" title={incident.observer_host ?? undefined}>
+                            {incident.observer_host || "—"}
+                          </span>
                         </td>
                         <td className={cn(cellClass, "whitespace-nowrap")}>
-                          {formatDate(incident.end_time)}
+                          {incident.observer_ip || "—"}
                         </td>
                         <td className={cn(cellClass, "whitespace-nowrap")}>
                           {formatDate(incident.start_time)}

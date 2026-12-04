@@ -47,7 +47,7 @@ const columns: Array<{ key: SortKey; label: string; width: string }> = [
 ];
 
 function getDestination(incident: HuntingIpIncidentSchema) {
-  return incident.destination_ip ?? incident.destination_ips[0] ?? incident.destination_host;
+  return incident.destination_ip ?? incident.destination_ips[0] ?? null;
 }
 
 function getSortValue(incident: HuntingIpIncidentSchema, key: SortKey) {

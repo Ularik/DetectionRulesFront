@@ -23,7 +23,8 @@ export interface SuppressionRuleFormValues {
   paths: string[];
   path_prefixes: string[];
   contains: string[];
-  // action: backend принимает только mode (всегда suppress), suppressed и suppression_reason
+  // action: в UI только «Подавить инцидент»; mode всегда suppress,
+  // suppression_reason не редактируется — сохранённое значение отправляется обратно как есть
   suppressed: boolean;
   suppression_reason: string;
 }

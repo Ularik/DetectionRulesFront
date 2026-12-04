@@ -386,7 +386,7 @@ function RelatedIncidents({ scenarioId }: { scenarioId: string }) {
                         {incident.source_ip ?? incident.source_user ?? "—"}
                       </td>
                       <td className="py-3 pr-0.5 whitespace-nowrap">
-                        {incident.destination_ip ?? incident.destination_host ?? "—"}
+                        {incident.destination_ip ?? "—"}
                       </td>
                       <td className="py-3 pr-0.5 whitespace-nowrap">
                         {formatDateTime(incident.end_time)}

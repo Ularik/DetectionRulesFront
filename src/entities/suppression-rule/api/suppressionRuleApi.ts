@@ -1,9 +1,9 @@
 import { axiosApi, DEFAULT_LIST_SORT, type ListSortParams } from "@/shared/api";
 import type {
-  ActionFieldResponseType,
   MatchFieldResponseType,
   SuppressionRuleCreateType,
   SuppressionRuleCreateUpdateResult,
+  SuppressionGenerateTestResponse,
   SuppressionRuleDeleteResponse,
   SuppressionRuleTestRequest,
   SuppressionRuleTestResponse,
@@ -60,7 +60,13 @@ export async function deleteSuppressionRule(suppressionId: string) {
   return result.data;
 }
 
-/** Проверка правила на инциденте без сохранения */
+/** Шаг 1 теста: синтетический инцидент под условия match правила (правило не сохраняется) */
+export async function generateSuppressionTestIncident(rule: SuppressionRuleCreateType) {
+  const result = await axiosApi.post<SuppressionGenerateTestResponse>("/supersession-rules/generate-test", rule);
+  return result.data;
+}
+
+/** Шаг 2 теста: проверка правила на инциденте без сохранения */
 export async function testSuppressionRule(data: SuppressionRuleTestRequest) {
   const result = await axiosApi.post<SuppressionRuleTestResponse>("/supersession-rules/test", data);
   return result.data;
@@ -69,13 +75,6 @@ export async function testSuppressionRule(data: SuppressionRuleTestRequest) {
 export async function fetchSuppressionMatchFields() {
   const result = await axiosApi.get<MatchFieldResponseType>(
     "/supersession-rules/suppression-match-fields",
-  );
-  return result.data;
-}
-
-export async function fetchSuppressionActionFields() {
-  const result = await axiosApi.get<ActionFieldResponseType>(
-    "/supersession-rules/suppression-action-fields",
   );
   return result.data;
 }

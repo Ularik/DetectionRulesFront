@@ -101,16 +101,27 @@ export interface SuppressionRuleDeleteResponse {
   suppression_id: string;
 }
 
-/** IncidentTestSchema — инцидент для проверки; лишние поля backend принимает как есть */
+/**
+ * IncidentTestSchema — инцидент для проверки. POST /generate-test отдаёт полный Incident движка (~90 полей,
+ * включая events) — описаны основные, остальные передаются в POST /test как есть
+ */
 export interface SuppressionTestIncident {
   incident_id: string;
   organization_id?: string | null;
   attack_type?: string;
   scenario_type?: string | null;
   source_ip?: string | null;
+  source_ips?: (string | null)[];
+  /** Учётные записи источника (поля source_user в Incident нет) */
+  source_users?: (string | null)[];
+  source_hosts?: string[];
+  target_users?: string[];
   destination_ip?: string | null;
+  destination_ips?: string[];
+  destination_host?: string | null;
+  destination_hosts?: string[];
   observer_host?: string | null;
-  target_ports?: number[];
+  target_ports?: unknown[];
   request_uris?: string[];
   detection_rule_ids?: string[];
   detection_categories?: string[];
@@ -121,24 +132,36 @@ export interface SuppressionTestIncident {
   [field: string]: unknown;
 }
 
-/** SuppressionRuleTestSchema — POST /supersession-rules/test */
+/** SuppressionGeneratedTestResponseSchema — POST /supersession-rules/generate-test (шаг 1 теста) */
+export interface SuppressionGenerateTestResponse {
+  /** Синтетический инцидент под условия match — передаётся целиком в POST /test */
+  incident: SuppressionTestIncident;
+  /** Срабатывает ли правило на сгенерированном инциденте */
+  matched: boolean;
+  synthetic: boolean;
+}
+
+/** SuppressionRuleTestSchema — POST /supersession-rules/test (шаг 2): incident — полный объект из /generate-test */
 export interface SuppressionRuleTestRequest {
   rule: SuppressionRuleCreateType;
   incident: SuppressionTestIncident;
 }
 
+/** SuppressionTestResultSchema — итоговые значения Incident после применения правила (все поля обязательны) */
+export interface SuppressionTestResult {
+  severity: string;
+  decision: string;
+  risk_score: number;
+  action: string;
+  suppressed: boolean;
+}
+
 /** SuppressionRuleTestResponseSchema; если не сработало — mode, reason и result равны null */
 export interface SuppressionRuleTestResponse {
   matched: boolean;
-  mode: string | null;
-  reason: string | null;
-  result: {
-    severity: string | null;
-    decision: string | null;
-    risk_score: number | null;
-    action: string | null;
-    suppressed: boolean;
-  } | null;
+  mode?: string | null;
+  reason?: string | null;
+  result?: SuppressionTestResult | null;
 }
 
 /** MatchFieldSchema — метаданные поля match (GET /supersession-rules/suppression-match-fields) */
@@ -160,30 +183,6 @@ export interface MatchFieldType {
 
 export interface MatchFieldResponseType {
   items: MatchFieldType[];
-  count: number;
-  frontend_rules: Record<string, string>;
-}
-
-/** ActionFieldSchema — метаданные поля action (GET /supersession-rules/suppression-action-fields) */
-export interface ActionFieldType {
-  field: string;
-  path: string;
-  label: string;
-  description: string;
-  type: "enum" | "number" | "boolean" | "string" | (string & {});
-  ui_control: "select" | "number" | "boolean" | "input" | (string & {});
-  multiple: boolean;
-  required: boolean;
-  default: boolean | number | string | null;
-  values: { value: string; label: string }[] | null;
-  reference: string | null;
-  reference_description: string | null;
-  min: number | null;
-  max: number | null;
-}
-
-export interface ActionFieldResponseType {
-  items: ActionFieldType[];
   count: number;
   frontend_rules: Record<string, string>;
 }

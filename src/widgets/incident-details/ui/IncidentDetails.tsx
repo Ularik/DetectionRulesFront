@@ -255,6 +255,7 @@ function IncidentContent({ incident }: { incident: Incident }) {
               values={incident.target_users}
             />
             <Field label="Наблюдаемый хост" value={incident.observer_host} />
+            <Field label="IP наблюдаемого хоста" value={incident.observer_ip} />
             <Field label="Ключ сессии" value={incident.session_key} />
           </dl>
         </Section>

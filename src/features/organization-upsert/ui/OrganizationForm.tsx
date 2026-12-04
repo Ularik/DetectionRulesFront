@@ -117,7 +117,7 @@ export function OrganizationForm({
               value={name}
               onChange={(event) => setName(event.target.value)}
               className={inputClass}
-              placeholder="Например: SOC-Ukraine"
+              placeholder="Например: SOC-Minfin"
               required
             />
           </label>

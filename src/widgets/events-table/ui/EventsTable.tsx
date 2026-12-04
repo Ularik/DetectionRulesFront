@@ -42,20 +42,23 @@ function formatDate(value: string | null) {
 
 type SortKey = "time" | "source" | "user" | "source_ip" | "destination_ip" | "hostname" | "organization";
 
+// Таблица с table-fixed: ширины колонок не зависят от содержимого, длинные значения
+// (например, hostname агента) обрезаются многоточием, полный текст — в title.
+// Ширины в процентах (в сумме ~96% + узкая колонка-стрелка), чтобы свободное место
+// делилось между всеми колонками равномерно, а не уходило в одну.
 const columns: Array<{
   key: SortKey;
   label: string;
   width: string;
   getValue: (event: WazuhEvent) => string | null;
-  center?: boolean;
 }> = [
-  { key: "time", label: "Время", width: "w-[184px]", getValue: getEventTimestamp },
-  { key: "source", label: "Источник", width: "w-[128px]", getValue: getEventSourceName },
-  { key: "user", label: "Users", width: "w-[128px]", getValue: getEventUser },
-  { key: "source_ip", label: "Source IP", width: "w-[144px]", getValue: getEventSourceIp },
-  { key: "destination_ip", label: "Destination IP", width: "w-[144px]", getValue: getEventDestinationIp },
-  { key: "hostname", label: "Hostname", width: "w-[110px]", getValue: getEventHostname, center: true },
-  { key: "organization", label: "Организация", width: "w-[120px]", getValue: getEventOrganization, center: true },
+  { key: "time", label: "Время", width: "w-[16%]", getValue: getEventTimestamp },
+  { key: "source", label: "Источник", width: "w-[12%]", getValue: getEventSourceName },
+  { key: "user", label: "Users", width: "w-[11%]", getValue: getEventUser },
+  { key: "source_ip", label: "Source IP", width: "w-[13%]", getValue: getEventSourceIp },
+  { key: "destination_ip", label: "Destination IP", width: "w-[13%]", getValue: getEventDestinationIp },
+  { key: "hostname", label: "Hostname", width: "w-[17%]", getValue: getEventHostname },
+  { key: "organization", label: "Организация", width: "w-[14%]", getValue: getEventOrganization },
 ];
 
 // Сортировка в пределах загруженной страницы, как в таблице инцидентов
@@ -74,7 +77,7 @@ function sortEvents(items: WazuhEvent[], sort: { key: SortKey; direction: "asc" 
   });
 }
 
-const cellClass = "px-1.5 py-3 text-sm text-ink";
+const cellClass = "px-3 py-3 text-sm text-ink";
 
 export function EventsTable() {
   const [page, setPage] = useState(1);
@@ -142,7 +145,7 @@ export function EventsTable() {
       ) : (
         <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_8px_24px_-12px_rgba(15,23,42,0.04)]">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-left">
+            <table className="w-full min-w-[1100px] table-fixed text-left">
               <thead className="border-b border-line-muted bg-surface-muted">
                 <tr>
                   <th className="w-10 py-3.5 pr-1.5 pl-4">
@@ -153,7 +156,11 @@ export function EventsTable() {
                     return (
                       <th
                         key={column.key}
-                        className={cn("px-1.5 py-3.5", column.width)}
+                        className={cn(
+                          "px-3 py-3.5",
+                          column.width,
+                          column.key === "organization" && "pr-4",
+                        )}
                         aria-sort={
                           isSorted
                             ? sort.direction === "asc"
@@ -165,9 +172,9 @@ export function EventsTable() {
                         <button
                           type="button"
                           onClick={() => toggleSort(column.key)}
-                          className="flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-ink"
+                          className="flex max-w-full items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap text-ink"
                         >
-                          {column.label}
+                          <span className="truncate">{column.label}</span>
                           <ChevronDown
                             className={cn(
                               "size-3.5 transition-transform",
@@ -224,17 +231,18 @@ export function EventsTable() {
                         </td>
                         {columns.map((column) => {
                           const value = column.getValue(event);
+                          const text = column.key === "time" ? formatDate(value) : (value ?? "—");
                           return (
                             <td
                               key={column.key}
+                              title={value ? text : undefined}
                               className={cn(
                                 cellClass,
-                                column.key === "time" ? "whitespace-nowrap" : "break-all",
-                                column.center && "text-center",
+                                "truncate",
                                 column.key === "organization" && "pr-4",
                               )}
                             >
-                              {column.key === "time" ? formatDate(value) : (value ?? "—")}
+                              {text}
                             </td>
                           );
                         })}
